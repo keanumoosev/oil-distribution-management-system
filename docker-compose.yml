@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    container_name: logistics_db
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: adminpassword
+      POSTGRES_DB: engine_oil_logistics
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  backend:
+    build: ./backend
+    container_name: logistics_backend
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      # We change 'localhost' to 'db' so the backend can find the database container
+      - DATABASE_URL=postgresql://admin:adminpassword@db:5432/engine_oil_logistics
+    depends_on:
+      - db
+
+  frontend:
+    build: ./frontend
+    container_name: logistics_frontend
+    restart: always
+    ports:
+      - "5173:80" # Maps the standard Nginx port 80 to your familiar 5173
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

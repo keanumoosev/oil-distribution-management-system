@@ -1,0 +1,23 @@
+from decimal import Decimal
+from app.services.excel_importer import ExcelImporterService
+
+
+def test_capacity_and_uom_parsing():
+    importer = ExcelImporterService()
+    
+    cap1, uom1 = importer.parse_capacity_and_uom("4L")
+    assert cap1 == Decimal("4") and uom1 == "L"
+
+    cap2, uom2 = importer.parse_capacity_and_uom("15 kg")
+    assert cap2 == Decimal("15") and uom2 == "KG"
+
+    cap3, uom3 = importer.parse_capacity_and_uom("500 ml")
+    assert cap3 == Decimal("0.5") and uom3 == "L"
+
+
+def test_price_cleaning():
+    importer = ExcelImporterService()
+    
+    assert importer.clean_price("72 AZN") == Decimal("72")
+    assert importer.clean_price("13.5 AZN") == Decimal("13.5")
+    assert importer.clean_price("invalid") is None

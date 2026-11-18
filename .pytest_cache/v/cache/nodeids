@@ -1,0 +1,7 @@
+[
+  "backend/tests/test_auth_api.py::test_login_and_read_profile",
+  "backend/tests/test_auth_api.py::test_unauthorized_access_denied",
+  "backend/tests/test_db_models.py::test_database_product_creation",
+  "backend/tests/test_db_models.py::test_inventory_available_quantity_calculation",
+  "backend/tests/test_orders_api.py::test_full_order_lifecycle"
+]
