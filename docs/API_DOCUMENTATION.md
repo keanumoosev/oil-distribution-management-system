@@ -1,0 +1,150 @@
+# API Documentation
+
+Documents the routes that exist in `backend/app/api/v1/` as of 2026-11-18. Nothing here is planned; routes that do not exist are listed at the end.
+
+- Base path: `/api/v1`. Interactive docs from FastAPI: `/docs`, `/redoc`; schema at `/api/v1/openapi.json`.
+- Format: JSON, except login which is `application/x-www-form-urlencoded`.
+- Auth: `Authorization: Bearer <token>`.
+- Permissions below are what the code **actually enforces**. "Any user" means any logged-in role, including `courier`.
+- Status marks: ✅ works as intended, ⚠️ works with a defect noted.
+
+---
+
+## 1. Conventions
+
+### Common errors
+
+| Status | When |
+|--------|------|
+| 401 | No token (`Not authenticated`), or wrong login credentials |
+| 403 | Token that cannot be decoded (`Could not validate credentials`), or role not allowed (`Not enough permissions to perform this operation`) |
+| 404 | Token's user no longer exists; or order / product not found |
+| 400 | Inactive user; business-rule failure (message in `detail`) |
+| 422 | Request body or parameter fails Pydantic validation |
+| 500 | Unhandled database errors (for example an unknown customer id on order create, or a constraint violation) |
+
+All errors use FastAPI's `{"detail": "..."}` shape.
+
+### Roles
+`admin` passes every role check. For other roles, only the routes below that list them.
+
+---
+
+## 2. Root
+
+| Method | Path | Auth | Response |
+|--------|------|------|----------|
+| GET | `/` (not under `/api/v1`) | none | `{"message": "...", "docs": "/docs"}` |
+
+---
+
+## 3. Authentication: `/api/v1/auth`
+
+### `POST /auth/login`  ✅ ⚠️
+Public. Form fields: `username` (the email), `password`.
+Response `200`: `{"access_token": "<jwt>", "token_type": "bearer"}`.
+Failure `401`: `Incorrect email or password`.
+Token: HS256, claims `sub` (user id) and `exp` (8 days). Passwords are verified with bcrypt; if that fails, an unsalted SHA-256 hex digest is also accepted (seed-data fallback).
+
+### `GET /auth/me`  ✅
+Any user. Response: `id`, `email`, `full_name`, `role`, `is_active`, `created_at`.
+
+---
+
+## 4. Products: `/api/v1/products`
+
+### `GET /products`  ⚠️ **no authentication required**
+Query: `skip` (default 0), `limit` (default 50, max 100), `search` (name or SKU, case-insensitive substring), `brand` (case-insensitive exact), `category` (case-insensitive exact).
+Returns active products only. Item fields: `id, sku, name, brand, category, viscosity_grade, package_type, unit_capacity, unit_of_measure, base_price, is_active, created_at`.
+
+### `POST /products`  ✅
+`admin`, `employee`. Body: `sku, name, brand, category, viscosity_grade?, package_type?, unit_capacity, unit_of_measure="L", base_price, is_active=true`.
+`201` with the created product. `400` if the SKU already exists.
+
+---
+
+## 5. Locations: `/api/v1/locations`
+
+### `GET /locations`  ✅
+Any user. Active locations only. Fields: `id, name, region, address, latitude?, longitude?, is_active, created_at`.
+
+### `POST /locations`  ✅
+`admin` only. Body: `name, region, address, latitude?, longitude?, is_active=true`. `201` with the created location.
+
+---
+
+## 6. Inventory: `/api/v1/inventory`
+
+### `GET /inventory`  ✅
+Any user. Query: `location_id?`. Unpaginated. Each item: `id, location_id, product_id, physical_quantity, reserved_quantity, available_quantity, product{...}, location{...}`.
+
+### `POST /inventory/adjust`  ⚠️
+`admin`, `employee`. Body: `location_id, product_id, quantity_delta (int), reason (string)`.
+Creates the inventory row if missing, adds `quantity_delta` to physical stock, and writes a `stock_movements` row with reason `manual_adjustment: <reason>`.
+Response `200`: `{"message": "Stock adjusted successfully", "new_physical_quantity": <int>}`.
+Known defects (see `ARCHITECTURE.md` §6.4): no row lock; `quantity_delta = 0` is accepted; a delta that makes stock negative or below reserved fails with HTTP 500 (database constraint) rather than 400; `reason` longer than 31 characters overflows the 50-character column and fails with HTTP 500; unknown location or product ids fail with HTTP 500.
+
+---
+
+## 7. Customers: `/api/v1/customers`
+
+### `GET /customers`  ⚠️
+Any user, including couriers. Unpaginated. Fields: `id, name, phone, address, latitude?, longitude?, created_at`.
+
+### `POST /customers`  ⚠️
+Any user, including couriers. Body: `name, phone, address, latitude?, longitude?`. Returns `200` with the created customer (not 201). No duplicate check, no coordinate range check.
+
+There is no courier field in the request or response.
+
+---
+
+## 8. Orders: `/api/v1/orders`
+
+### Order object (`OrderResponse`)
+```
+id, order_number, customer_id, source_location_id, created_by_id,
+status (draft | confirmed | allocated | dispatched | delivered | cancelled),
+created_at, updated_at,
+items: [ { id, product_id, quantity, unit_price, product{...} } ],
+customer: { id, name, phone, address, latitude?, longitude?, created_at }
+```
+The response does **not** include the delivery, a courier, or any assignment data.
+
+### `GET /orders`  ⚠️
+Any user, including couriers. Returns **all** orders, unpaginated, with full customer details. No filtering by user, status, or courier.
+
+### `POST /orders`  ⚠️
+`admin`, `employee`. Body:
+```json
+{ "customer_id": "uuid", "source_location_id": "uuid",
+  "items": [ { "product_id": "uuid", "quantity": 2 } ] }
+```
+Creates a `draft`. Returns `200`. Errors: `400` duplicate product in the items; `404` product not found; `422` quantity not greater than 0. Not validated: customer id, location id (fail as 500), empty `items` list (accepted).
+
+### `POST /orders/{order_id}/confirm`  ✅
+`admin`, `employee`. Order must be `draft` (`400` otherwise). Needs an inventory row at the source location (`400` if missing) and `available_quantity >= quantity` (`400 Insufficient stock...`). Reserves stock, sets `confirmed`, creates a `pending` delivery without courier. `404` if the order does not exist.
+
+### `POST /orders/{order_id}/dispatch`  ⚠️
+`admin`, `employee`. Order must be `confirmed` (`400` otherwise). Releases the reservation, deducts physical stock, writes a `dispatch` stock movement per item, sets delivery `in_transit` and order `dispatched`. **No courier is selected or recorded.**
+
+### `POST /orders/{order_id}/deliver`  ⚠️
+`admin`, `courier`. Order must be `dispatched` (`400` otherwise). Sets order and delivery to `delivered`. **Any courier can deliver any dispatched order**; the acting user and time are not stored.
+
+All three action routes lock the order row for the duration of the request, so concurrent calls on the same order are serialized and the second one fails the status check.
+
+---
+
+## 9. Not implemented
+
+| Capability | Note |
+|------------|------|
+| Cancel order | `OrderService.cancel_order` exists; no route |
+| Get one order (`GET /orders/{id}`) | not present |
+| Update or delete orders, customers, products, locations | not present |
+| Courier assignment or reassignment, assignment history | not present |
+| "My deliveries" for a courier, delivery status updates (picked up, failed, returned) | not present |
+| User management: create, edit, deactivate users, change password | not present (a `UserCreate` schema exists but is unused) |
+| Stock movement history listing | not present (rows are written, never exposed) |
+| GPS position endpoints | not present |
+| Excel import over HTTP | not present; CLI only (`backend/scripts/import_excel.py`) |
+| Pagination for orders, customers, inventory | not present (only products paginate) |
