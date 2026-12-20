@@ -80,11 +80,11 @@ Any user. Active locations only. Fields: `id, name, region, address, latitude?, 
 ### `GET /inventory`  ✅
 Any user. Query: `location_id?`. Unpaginated. Each item: `id, location_id, product_id, physical_quantity, reserved_quantity, available_quantity, product{...}, location{...}`.
 
-### `POST /inventory/adjust`  ⚠️
-`admin`, `employee`. Body: `location_id, product_id, quantity_delta (int), reason (string)`.
-Creates the inventory row if missing, adds `quantity_delta` to physical stock, and writes a `stock_movements` row with reason `manual_adjustment: <reason>`.
+### `POST /inventory/adjust`  ✅
+`admin`, `employee`. Body: `location_id, product_id, quantity_delta (int, not 0), reason (1-30 characters, trimmed)`.
+Locks the inventory row, creates it if missing (only for a positive delta), adds `quantity_delta` to physical stock, and writes a `stock_movements` row with reason `manual_adjustment: <reason>`.
 Response `200`: `{"message": "Stock adjusted successfully", "new_physical_quantity": <int>}`.
-Known defects (see `ARCHITECTURE.md` §6.4): no row lock; `quantity_delta = 0` is accepted; a delta that makes stock negative or below reserved fails with HTTP 500 (database constraint) rather than 400; `reason` longer than 31 characters overflows the 50-character column and fails with HTTP 500; unknown location or product ids fail with HTTP 500.
+Errors: `400` zero delta, deducting from a missing inventory row, or physical stock would drop below the reserved amount; `404` unknown location or product; `422` empty or too-long reason.
 
 ---
 

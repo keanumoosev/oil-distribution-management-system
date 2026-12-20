@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.models.models import Inventory, StockMovement, UserRole, User
+from app.models.models import Inventory, Location, Product, UserRole, User
 from app.schemas.schemas import InventoryResponse, StockAdjustmentRequest
+from app.services.inventory_service import InventoryService
 
 router = APIRouter()
 
@@ -29,30 +30,23 @@ def adjust_stock(
     db: Session = Depends(deps.get_db),
     current_user: User = Depends(deps.require_role([UserRole.ADMIN, UserRole.EMPLOYEE])),
 ):
-    """Applies a manual stock adjustment and records an immutable StockMovement entry."""
-    inventory = db.query(Inventory).filter_by(
-        location_id=adj.location_id, product_id=adj.product_id
-    ).first()
+    """Applies a manual stock adjustment and records an immutable StockMovement entry.
 
-    if not inventory:
-        inventory = Inventory(
-            location_id=adj.location_id,
-            product_id=adj.product_id,
-            physical_quantity=0,
-            reserved_quantity=0,
-        )
-        db.add(inventory)
+    Uses InventoryService (row lock, rejects a zero delta and stock below the reserved amount).
+    """
+    if not db.get(Location, adj.location_id):
+        raise HTTPException(status_code=404, detail=f"Location {adj.location_id} not found")
+    if not db.get(Product, adj.product_id):
+        raise HTTPException(status_code=404, detail=f"Product {adj.product_id} not found")
 
-    inventory.physical_quantity += adj.quantity_delta
-
-    movement = StockMovement(
+    inventory = InventoryService.adjust_stock(
+        db,
         location_id=adj.location_id,
         product_id=adj.product_id,
         quantity_delta=adj.quantity_delta,
         reason=f"manual_adjustment: {adj.reason}",
-        created_by_id=current_user.id,
+        current_user_id=current_user.id,
     )
-    db.add(movement)
     db.commit()
 
     return {"message": "Stock adjusted successfully", "new_physical_quantity": inventory.physical_quantity}

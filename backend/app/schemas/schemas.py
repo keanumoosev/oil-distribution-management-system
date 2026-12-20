@@ -2,7 +2,8 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional, List
-from pydantic import BaseModel, EmailStr, ConfigDict, Field
+from typing import Annotated
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, StringConstraints
 from app.models.models import UserRole
 
 
@@ -99,7 +100,8 @@ class StockAdjustmentRequest(BaseModel):
     location_id: uuid.UUID
     product_id: uuid.UUID
     quantity_delta: int = Field(..., description="Must not be 0. Positive for additions, negative for deductions")
-    reason: str
+    # Stored as "manual_adjustment: <reason>" in StockMovement.reason (String(50)), so at most 30 characters.
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 from app.models.models import OrderStatus, DeliveryStatus
 

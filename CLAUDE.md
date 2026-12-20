@@ -56,7 +56,7 @@ Postgres (migrated and seeded), never against `oil_logistics`: source `.env`, th
   (.github/workflows/ci-cd.yml). This is for a course assignment: automation project, Docker on an Ubuntu VM,
   Telegram output, architecture diagram (docs/architecture-automation.png).
 
-## Step 2: security and validation. Plan approved; doing it in parts 2a-2f, one commit per part. No schema changes.
+## Step 2: security and validation. DONE (2a-2f, one commit each), not yet pushed. No schema changes.
 Findings from reading the code (file: issue):
 1. DONE (2a): `backend/scripts/update_admin.py` deleted; `create_admin.py` covers it. The password stays in GitHub history:
    the user was told to treat it as exposed. The old `Admin Manager` account may still have it; check it was reset or deactivated.
@@ -72,10 +72,10 @@ Findings from reading the code (file: issue):
    before validating products, so check the order of operations.
 8. DONE (2e): Add `POST /orders/{id}/cancel` (admin, employee) using the existing `OrderService.cancel_order`. Guard its missing
    inventory case (it dereferences `None`).
-9. `backend/app/api/v1/inventory.py` `/adjust`: reject `quantity_delta == 0`. The `reason` is prefixed with
+9. DONE (2f): `backend/app/api/v1/inventory.py` `/adjust`: reject `quantity_delta == 0`. The `reason` is prefixed with
    `manual_adjustment: ` and `StockMovement.reason` is String(50), so long reasons fail at the DB. A negative result
    violates a CHECK constraint and returns 500. Check `services/inventory_service.py` and reuse it.
-10. Add tests for each change.
+10. DONE: 55 backend tests (run them with the `oil_logistics_test` recipe above).
 
 **Deliberately deferred to Step 3:** restricting `GET /orders` for couriers. The current courier page depends on it,
 and the real fix needs courier assignment (a schema change that needs approval).

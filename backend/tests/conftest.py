@@ -37,6 +37,13 @@ def auth_headers():
     yield make
     db.rollback()
     if created:
-        db.query(User).filter(User.id.in_(created)).delete(synchronize_session=False)
-        db.commit()
+        from sqlalchemy.exc import IntegrityError
+        try:
+            db.query(User).filter(User.id.in_(created)).delete(synchronize_session=False)
+            db.commit()
+        except IntegrityError:
+            # Something (an order, a stock movement) references the user: keep it, but deactivated.
+            db.rollback()
+            db.query(User).filter(User.id.in_(created)).update({"is_active": False}, synchronize_session=False)
+            db.commit()
     db.close()

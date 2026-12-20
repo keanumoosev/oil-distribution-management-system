@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-20 - Step 2f: safe manual stock adjustment
+
+### Changed API behaviour (no schema changes)
+- `POST /inventory/adjust` now goes through `InventoryService.adjust_stock`: row lock, `quantity_delta = 0` returns `400`,
+  stock below the reserved amount returns `400` (was a 500 from the CHECK constraint), and deducting from a missing
+  inventory row returns `400`. Unknown location or product returns `404` (was 500).
+- `reason` must be 1-30 characters after trimming (`422` otherwise). It is stored as `manual_adjustment: <reason>` in a
+  50-character column, so longer reasons used to fail with a 500. The response body is unchanged.
+
+### Added
+- `tests/test_inventory_adjust.py` (10 tests). The `auth_headers` test fixture deactivates temporary users it cannot
+  delete because other rows reference them.
+
+### Verified
+- All 55 backend tests pass against `oil_logistics_test`.
+
 ## 2026-12-20 - Step 2e: order validation and cancel endpoint
 
 ### Changed API behaviour (no schema changes)
