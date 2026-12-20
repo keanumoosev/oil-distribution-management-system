@@ -18,7 +18,7 @@ Marks: **[Done]** already exists in code. **[Proposed]** not built. **[Needs app
 
 ## 1. Decisions needed first
 
-Design cannot start until these are answered (also listed in `BUSINESS_RULES.md` §C):
+**Answered on 2026-12-20 (except 7, GPS); see `BUSINESS_RULES.md` §C. Phase B was built as Step 3.**
 
 1. "Every customer belongs to the company": does this only mean no individual owns a customer?
 2. Can a customer exist without a courier, or must one be set at creation?

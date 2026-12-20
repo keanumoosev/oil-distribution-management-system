@@ -114,10 +114,12 @@ class CustomerBase(BaseModel):
     longitude: Optional[float] = None
 
 class CustomerCreate(CustomerBase):
-    pass
+    # Couriers: leave empty (the customer becomes theirs). Admin/employee: required.
+    courier_id: Optional[uuid.UUID] = None
 
 class CustomerResponse(CustomerBase):
     id: uuid.UUID
+    courier_id: Optional[uuid.UUID] = None
     created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
@@ -139,6 +141,8 @@ class OrderCreate(BaseModel):
     customer_id: uuid.UUID
     source_location_id: uuid.UUID
     items: List[OrderItemCreate] = Field(..., min_length=1, description="At least one item")
+    # Admin only: put the order on a courier other than the customer's own.
+    courier_id: Optional[uuid.UUID] = None
 
 class OrderResponse(BaseModel):
     id: uuid.UUID
@@ -146,9 +150,72 @@ class OrderResponse(BaseModel):
     customer_id: uuid.UUID
     source_location_id: uuid.UUID
     created_by_id: uuid.UUID
+    courier_id: Optional[uuid.UUID] = None
     status: OrderStatus
     created_at: datetime
     updated_at: datetime
     items: List[OrderItemResponse]
     customer: CustomerResponse
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- COURIER OWNERSHIP, HANDOVER AND AUDIT SCHEMAS ---
+Note = Optional[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]]
+
+
+class CourierBrief(BaseModel):
+    id: uuid.UUID
+    full_name: str
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CourierChange(BaseModel):
+    courier_id: uuid.UUID
+    note: Note = None
+
+
+class LoadCheck(BaseModel):
+    note: Note = None
+
+
+class HandoverOffer(BaseModel):
+    # Empty: any courier may accept.
+    to_courier_id: Optional[uuid.UUID] = None
+    note: Note = None
+
+
+class HandoverResponse(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    from_courier_id: uuid.UUID
+    to_courier_id: Optional[uuid.UUID] = None
+    status: str
+    note: Optional[str] = None
+    created_at: datetime
+    resolved_at: Optional[datetime] = None
+    order: OrderResponse
+    model_config = ConfigDict(from_attributes=True)
+
+
+class OrderEventResponse(BaseModel):
+    id: uuid.UUID
+    order_id: uuid.UUID
+    actor_id: Optional[uuid.UUID] = None
+    actor: Optional[CourierBrief] = None
+    action: str
+    from_status: Optional[str] = None
+    to_status: Optional[str] = None
+    note: Optional[str] = None
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
+
+class CustomerAssignmentResponse(BaseModel):
+    id: uuid.UUID
+    customer_id: uuid.UUID
+    courier_id: uuid.UUID
+    assigned_by_id: Optional[uuid.UUID] = None
+    note: Optional[str] = None
+    assigned_at: datetime
+    ended_at: Optional[datetime] = None
     model_config = ConfigDict(from_attributes=True)

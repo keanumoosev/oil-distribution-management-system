@@ -77,12 +77,20 @@ Findings from reading the code (file: issue):
    violates a CHECK constraint and returns 500. Check `services/inventory_service.py` and reuse it.
 10. DONE: 55 backend tests (run them with the `oil_logistics_test` recipe above).
 
-**Deliberately deferred to Step 3:** restricting `GET /orders` for couriers. The current courier page depends on it,
-and the real fix needs courier assignment (a schema change that needs approval).
+## Step 3: courier ownership, handovers, audit log. DONE (schema approved by the user 2026-12-20), not yet pushed.
+How the business works (from the user): a customer phones THEIR OWN courier; the courier notes the order, confirms it
+and loads the goods at the warehouse himself; a warehouse worker notes the load on a paper clipboard; the admin wants
+to see and control everything. Couriers do not give each other customers, but a busy courier can hand an ORDER to a
+colleague who accepts it. Full decisions: `docs/BUSINESS_RULES.md` section C.
+- Migration `c3a9e1f4d2b7`: `customers.courier_id`, `orders.courier_id`, tables `customer_courier_history`,
+  `order_handovers`, `order_events`. Applied to the real DB; backup before it: `~/oil-backups/before_step3_migration.sql`.
+- Couriers see/act on only their own customers and orders (others' orders answer 404). Endpoints: see `docs/API_DOCUMENTATION.md`.
+- Tests: `tests/test_courier_flow.py`; 70 tests total. Order and stock tests must use the seeded admin, because
+  temporary users cannot be deleted once orders or movements reference them (the fixture deactivates them).
+- NOT done: frontend screens for Step 3 (courier order entry, handover inbox, admin history/check-load views).
 
 ## Later steps
-- Step 3 (schema, needs approval): customer to courier assignment with history, orders inherit the courier,
-  couriers see only their own orders. See roadmap Phase B and the 7 open questions in `docs/DEVELOPMENT_ROADMAP.md` section 1.
+- Step 3b: frontend for Step 3 (see above).
 - Step 4: delivery lifecycle (picked_up, in_transit, delivered/failed) and stock return on failure.
 - Step 5: production readiness: HTTPS (Caddy), database backups, pinned dependencies, backend tests in CI, logging.
 

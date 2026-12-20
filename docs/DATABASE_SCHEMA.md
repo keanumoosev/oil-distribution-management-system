@@ -1,6 +1,6 @@
 # Database Schema
 
-Source of truth for this document: `backend/app/models/models.py` and the two Alembic migrations (`4020e4b8748f`, `b87a3fb3a072`). Database: PostgreSQL. Every primary key is a UUID generated in Python (`uuid.uuid4`). All timestamps are `timestamptz`, defaulted in Python to UTC now (no server-side defaults).
+Source of truth for this document: `backend/app/models/models.py` and the Alembic migrations (`4020e4b8748f`, `b87a3fb3a072`, `c3a9e1f4d2b7`). Database: PostgreSQL. Every primary key is a UUID generated in Python (`uuid.uuid4`). All timestamps are `timestamptz`, defaulted in Python to UTC now (no server-side defaults).
 
 Status marks: ✅ implemented, ⚠️ partial / defective, ❌ not implemented.
 
@@ -44,9 +44,10 @@ Eight tables. There is **no** table for assignments, companies, couriers (courie
 | phone | varchar(50) | no | no uniqueness, no format check |
 | address | text | no | |
 | latitude, longitude | double | yes | no range check |
+| courier_id | UUID | yes | FK `users.id`, indexed. The courier who owns the customer. Required by the API for new customers; null only for legacy rows. (Step 3) |
 | created_at | timestamptz | no | |
 
-**Missing:** assigned courier, created-by, active flag, company link, updated-at.
+**Missing:** created-by, active flag, updated-at.
 
 ### `locations`
 | Column | Type | Null | Notes |
@@ -100,10 +101,11 @@ Constraints:
 | customer_id | UUID | no | FK `customers.id` |
 | source_location_id | UUID | no | FK `locations.id` |
 | created_by_id | UUID | no | FK `users.id` |
+| courier_id | UUID | yes | FK `users.id`, indexed. Copied from the customer at creation; changes only through an accepted handover or an admin override. (Step 3) |
 | status | varchar(30) | no | `draft` / `confirmed` / `allocated` / `dispatched` / `delivered` / `cancelled` (no DB constraint) |
 | created_at, updated_at | timestamptz | no | `updated_at` has an ORM `onupdate` |
 
-**Missing:** courier, confirmed-by, dispatched-by, delivered-by, status history, per-status timestamps.
+Who did each step and when is recorded in `order_events`.
 
 ### `order_items`
 | Column | Type | Null | Notes |
@@ -140,29 +142,66 @@ No unique `(order_id, product_id)`; duplicate prevention is application-level on
 
 Described as "immutable" in a route docstring, but nothing in the database prevents update or delete.
 
+### `customer_courier_history` (Step 3)
+| Column | Type | Null | Notes |
+|--------|------|:----:|-------|
+| id | UUID | no | PK |
+| customer_id | UUID | no | FK `customers.id`, indexed |
+| courier_id | UUID | no | FK `users.id` |
+| assigned_by_id | UUID | yes | FK `users.id`; null = set by the migration |
+| note | varchar(255) | yes | |
+| assigned_at | timestamptz | no | |
+| ended_at | timestamptz | yes | null = current assignment. Partial unique index `uq_customer_open_assignment`: one open row per customer |
+
+Rows are never deleted. Reassignment closes the open row and inserts a new one.
+
+### `order_handovers` (Step 3)
+| Column | Type | Null | Notes |
+|--------|------|:----:|-------|
+| id | UUID | no | PK |
+| order_id | UUID | no | FK `orders.id`, indexed. Partial unique index `uq_order_pending_handover`: one `pending` handover per order |
+| from_courier_id | UUID | no | FK `users.id` |
+| to_courier_id | UUID | yes | FK `users.id`; null = open to any courier (set to the acceptor on accept) |
+| status | varchar(20) | no | `pending` / `accepted` / `declined` / `cancelled` |
+| note | varchar(255) | yes | |
+| created_at, resolved_at | timestamptz | no / yes | |
+| resolved_by_id | UUID | yes | FK `users.id` |
+
+### `order_events` (Step 3)
+| Column | Type | Null | Notes |
+|--------|------|:----:|-------|
+| id | UUID | no | PK |
+| order_id | UUID | no | FK `orders.id`, indexed |
+| actor_id | UUID | yes | FK `users.id`; null = migration |
+| action | varchar(30) | no | `created`, `confirmed`, `dispatched`, `load_checked`, `delivered`, `cancelled`, `courier_assigned`, `courier_changed`, `handover_offered`, `handover_accepted`, `handover_declined`, `handover_withdrawn` |
+| from_status, to_status | varchar(30) | yes | order status before / after |
+| note | varchar(255) | yes | |
+| created_at | timestamptz | no | |
+
 ## 3. Migrations
 
 | Revision | Date | Content |
 |----------|------|---------|
 | `4020e4b8748f` | 2026-10-20 | Creates all 8 tables and the unique indexes |
 | `b87a3fb3a072` | 2026-10-22 | Adds the 3 inventory check constraints |
+| `c3a9e1f4d2b7` | 2026-12-20 | Step 3: `customers.courier_id`, `orders.courier_id`, tables `customer_courier_history`, `order_handovers`, `order_events`. Backfill: if exactly one active courier exists, unassigned customers, orders and deliveries get that courier (with history and event rows). Downgrade drops the new columns and tables. |
 
-`alembic/env.py` takes the database URL from `Settings.SQLALCHEMY_DATABASE_URI` and overrides the placeholder in `alembic.ini`. Docker does not run migrations.
+`alembic/env.py` takes the database URL from `Settings.SQLALCHEMY_DATABASE_URI` and overrides the placeholder in `alembic.ini`. The backend container runs `alembic upgrade head` on start.
 
 ## 4. Seed data (`scripts/seed_synthetic_data.py`)
 
-2 locations (Baku Central Warehouse, Ganja Depot), 10 products (E-TEC and MASTER lines), 1 admin, 1 courier, 1 customer, and 50 units of every product in the Baku warehouse with matching opening-stock movements. No employee user is seeded. The seed uses unsalted SHA-256 password hashes; the login route accepts them through a fallback.
+2 locations (Baku Central Warehouse, Ganja Depot), 10 products (E-TEC and MASTER lines), 1 admin, 1 courier, 1 customer, and 50 units of every product in the Baku warehouse with matching opening-stock movements. No employee user is seeded. Passwords are bcrypt-hashed (Step 2b). The customer belongs to the courier, with one history row (Step 3).
 
 ## 5. Schema gaps against the business rules
 
 | Rule (`docs/AGENTS.md`) | Schema support | Status |
 |-------------------------|----------------|:------:|
 | 1. Every customer belongs to the company | No company table or column; single-tenant by convention | ⚠️ |
-| 2. Every customer has a primary assigned courier | No column or table | ❌ |
-| 3. Orders inherit the customer's courier | No courier on `orders`; `deliveries.courier_id` exists but is empty | ❌ |
-| 4. Only admins reassign customers | No reassignment structure | ❌ |
-| 5. Couriers cannot take unauthorized orders | `deliveries.courier_id` could hold the link, but is unused | ❌ |
-| 6. Assignment history preserved | No history table | ❌ |
+| 2. Every customer has a primary assigned courier | `customers.courier_id` (nullable for legacy rows; the API requires it) | ✅ |
+| 3. Orders inherit the customer's courier | `orders.courier_id` set from the customer; `deliveries.courier_id` kept in step | ✅ |
+| 4. Only admins reassign customers | `customer_courier_history`; route is admin-only | ✅ |
+| 5. Couriers cannot take unauthorized orders | `orders.courier_id` + `order_handovers` (explicit accept) | ✅ |
+| 6. Assignment history preserved | `customer_courier_history`, `order_events` | ✅ |
 | 7. Admins access all records | No row-level restrictions exist | ✅ |
 | 8. Inventory changes recorded | `stock_movements` covers physical changes only | ⚠️ |
 

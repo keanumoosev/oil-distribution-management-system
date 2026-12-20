@@ -90,13 +90,17 @@ Errors: `400` zero delta, deducting from a missing inventory row, or physical st
 
 ## 7. Customers: `/api/v1/customers`
 
-### `GET /customers`  ⚠️
-Any user, including couriers. Unpaginated. Fields: `id, name, phone, address, latitude?, longitude?, created_at`.
+### `GET /customers`  ✅
+Staff see all customers; couriers see only their own. Unpaginated. Fields: `id, name, phone, address, latitude?, longitude?, courier_id?, created_at`.
 
-### `POST /customers`  ⚠️
-`admin`, `employee` (couriers get `403`). Body: `name, phone, address, latitude?, longitude?`. Returns `200` with the created customer (not 201). No duplicate check, no coordinate range check.
+### `PUT /customers/{id}/courier`  ✅ (Step 3)
+`admin` only. Body: `{ "courier_id": "uuid", "note": "optional, max 200" }`. Closes the current assignment and opens a new one in the history. Open orders keep their courier. Errors: `400` not an active courier or same courier; `404` customer not found.
 
-There is no courier field in the request or response.
+### `GET /customers/{id}/history`  ✅ (Step 3)
+`admin`, `employee`. Every assignment, oldest first: `id, customer_id, courier_id, assigned_by_id?, note?, assigned_at, ended_at?` (`ended_at` null = current).
+
+### `POST /customers`  ✅
+Any logged-in user. Couriers: the customer becomes theirs (`courier_id` may be omitted; another courier's id gives `403`). `admin`/`employee`: `courier_id` is required (`422` if missing, `400` if not an active courier). A history row is written. Body: `name, phone, address, latitude?, longitude?`. Returns `200` with the created customer (not 201). No duplicate check, no coordinate range check.
 
 ---
 
@@ -106,36 +110,68 @@ There is no courier field in the request or response.
 ```
 id, order_number, customer_id, source_location_id, created_by_id,
 status (draft | confirmed | allocated | dispatched | delivered | cancelled),
-created_at, updated_at,
+courier_id?, created_at, updated_at,
 items: [ { id, product_id, quantity, unit_price, product{...} } ],
 customer: { id, name, phone, address, latitude?, longitude?, created_at }
 ```
-The response does **not** include the delivery, a courier, or any assignment data.
+`courier_id` is the courier responsible for the order. The response does not include the delivery.
 
-### `GET /orders`  ⚠️
-Any user, including couriers. Returns **all** orders, unpaginated, with full customer details. No filtering by user, status, or courier.
+### `GET /orders`  ✅
+Staff see all orders (optional query `courier_id`); couriers see only orders where they are the courier. Newest first, unpaginated.
 
-### `POST /orders`  ⚠️
-`admin`, `employee`. Body:
+**Couriers and other couriers' orders:** every single-order route below answers `404 Order not found` when a courier is not the order's courier.
+
+### `POST /orders`  ✅
+Any role. Couriers only for their own customers (`403` otherwise). The order inherits the customer's courier; the optional `courier_id` chooses another courier and is **admin only** (`403` for others). Body:
 ```json
 { "customer_id": "uuid", "source_location_id": "uuid",
-  "items": [ { "product_id": "uuid", "quantity": 2 } ] }
+  "items": [ { "product_id": "uuid", "quantity": 2 } ],
+  "courier_id": "uuid (optional, admin only)" }
 ```
 Creates a `draft`. Returns `200`. Everything is validated before anything is written. Errors: `400` duplicate product in the items; `404` customer, location or product not found; `422` empty `items` list or quantity not greater than 0.
 
 ### `POST /orders/{order_id}/confirm`  ✅
-`admin`, `employee`. Order must be `draft` (`400` otherwise). Needs an inventory row at the source location (`400` if missing) and `available_quantity >= quantity` (`400 Insufficient stock...`). Reserves stock, sets `confirmed`, creates a `pending` delivery without courier. `404` if the order does not exist.
+`admin`, `employee`, or the order's courier. Order must be `draft` (`400` otherwise). Needs an inventory row at the source location (`400` if missing) and `available_quantity >= quantity` (`400 Insufficient stock...`). Reserves stock, sets `confirmed`, creates a `pending` delivery without courier. `404` if the order does not exist.
 
-### `POST /orders/{order_id}/dispatch`  ⚠️
-`admin`, `employee`. Order must be `confirmed` (`400` otherwise). Releases the reservation, deducts physical stock, writes a `dispatch` stock movement per item, sets delivery `in_transit` and order `dispatched`. **No courier is selected or recorded.**
+### `POST /orders/{order_id}/dispatch`  ✅
+"Loaded": the courier takes the goods. `admin`, `employee`, or the order's courier. Order must be `confirmed` (`400` otherwise). Releases the reservation, deducts physical stock, writes a `dispatch` stock movement per item, sets delivery `in_transit` (with `dispatched_at`) and order `dispatched`. A pending handover is cancelled. `409` if the inventory row is missing or inconsistent.
 
 ### `POST /orders/{order_id}/cancel`  ✅
-`admin`, `employee`. Allowed for `draft` and `confirmed` orders; a confirmed order's stock reservation is released and its delivery set to `cancelled`. Errors: `400` already cancelled, or dispatched/delivered; `404` order not found; `409` the reservation cannot be released because the inventory row is missing or holds less than the order reserved (nothing is changed).
+`admin`, `employee`, or the order's courier. Allowed for `draft` and `confirmed` orders; a pending handover is cancelled; a confirmed order's stock reservation is released and its delivery set to `cancelled`. Errors: `400` already cancelled, or dispatched/delivered; `404` order not found; `409` the reservation cannot be released because the inventory row is missing or holds less than the order reserved (nothing is changed).
 
-### `POST /orders/{order_id}/deliver`  ⚠️
-`admin`, `courier`. Order must be `dispatched` (`400` otherwise). Sets order and delivery to `delivered`. **Any courier can deliver any dispatched order**; the acting user and time are not stored.
+### `POST /orders/{order_id}/deliver`  ✅
+`admin` or the order's courier. Order must be `dispatched` (`400` otherwise). Sets order and delivery to `delivered` (with `delivered_at`).
+
+### `POST /orders/{order_id}/check-load`  ✅ (Step 3)
+`admin`, `employee`. Body (optional): `{ "note": "max 200" }`. Records that a warehouse worker checked what the courier loaded (event `load_checked`). Order must be `dispatched` or `delivered` (`400`). Does not change the status.
+
+### `PUT /orders/{order_id}/courier`  ✅ (Step 3)
+`admin` only. Body: `{ "courier_id": "uuid", "note": "optional" }`. Moves one order to another courier (event `courier_changed`). `400` for finished orders, the same courier, or a user who is not an active courier.
+
+### `GET /orders/{order_id}/events`  ✅ (Step 3)
+Staff, or the order's courier. Every action on the order, oldest first: `id, order_id, actor_id?, actor{id, full_name}?, action, from_status?, to_status?, note?, created_at`.
+
+### Handovers (Step 3)
+A courier can hand an order that is **not loaded yet** (`draft` / `confirmed`) to a colleague. The order moves only when a courier accepts; the customer stays with the original courier. One pending handover per order.
+
+| Method | Path | Who | Notes |
+|--------|------|-----|-------|
+| POST | `/orders/{id}/handover` | the order's courier, `admin` | Body `{ "to_courier_id": "uuid or omit for any courier", "note": "optional" }`. `400` loaded/finished order or bad target; `409` already pending |
+| GET | `/orders/handovers` | any | Pending only. Couriers: offers to them, open offers, and their own offers. Staff: all. Each item includes the full `order` |
+| POST | `/orders/handovers/{handover_id}/accept` | a courier (named target, or anyone for an open offer) | Order and delivery move to the acceptor. `400` own offer or not pending; `404` offered to someone else; `409` order changed meanwhile |
+| POST | `/orders/handovers/{handover_id}/decline` | the named target courier | `403` otherwise |
+| POST | `/orders/handovers/{handover_id}/withdraw` | the offering courier, `admin` | `403` otherwise |
+
+Handover response: `id, order_id, from_courier_id, to_courier_id?, status, note?, created_at, resolved_at?, order{...}`.
 
 All three action routes lock the order row for the duration of the request, so concurrent calls on the same order are serialized and the second one fails the status check.
+
+---
+
+## 8b. Users: `/api/v1/users`
+
+### `GET /users/couriers`  ✅ (Step 3)
+Any logged-in user. Active couriers only: `[{ "id", "full_name" }]` (for choosing a courier or a handover target).
 
 ---
 
@@ -145,8 +181,8 @@ All three action routes lock the order row for the duration of the request, so c
 |------------|------|
 | Get one order (`GET /orders/{id}`) | not present |
 | Update or delete orders, customers, products, locations | not present |
-| Courier assignment or reassignment, assignment history | not present |
-| "My deliveries" for a courier, delivery status updates (picked up, failed, returned) | not present |
+| Delivery status updates (picked up, failed, returned) | not present (Step 4) |
+| Frontend screens for Step 3 (courier order entry, handovers, admin history views) | not present (API only) |
 | User management: create, edit, deactivate users, change password | not present (a `UserCreate` schema exists but is unused) |
 | Stock movement history listing | not present (rows are written, never exposed) |
 | GPS position endpoints | not present |

@@ -1,5 +1,44 @@
 # Changelog
 
+## 2026-12-20 - Step 3: courier ownership, order handovers, order audit log (schema change, approved)
+
+### Why
+The business works like this: customers phone their own courier, who notes the order on paper, confirms it and loads the
+goods at the warehouse; a warehouse worker notes loads on a clipboard. The admin wants to see and control all of it.
+Decisions are recorded in `docs/BUSINESS_RULES.md` section C.
+
+### Schema (migration `c3a9e1f4d2b7`, additions only)
+- `customers.courier_id`, `orders.courier_id` (nullable, indexed).
+- New tables `customer_courier_history`, `order_handovers`, `order_events` (see `docs/DATABASE_SCHEMA.md`).
+- Backfill: with exactly one active courier, existing customers, orders and deliveries were assigned to that courier
+  (on the real database: Samir, 1 customer, 13 orders), with history and event rows.
+
+### Changed API behaviour
+- Couriers see only their own customers (`GET /customers`) and orders (`GET /orders`); another courier's order answers `404`.
+- Couriers may now create customers (assigned to themselves; this relaxes Step 2d) and orders for their own customers,
+  and confirm, dispatch (load), cancel and deliver their own orders. Admin/employee must name a courier for new customers.
+- `deliver` is limited to the order's courier or an admin (any courier could deliver any order before).
+- `CustomerResponse` and `OrderResponse` gained `courier_id`; `OrderCreate` gained optional `courier_id` (admin only).
+- Deliveries now record `courier_id`, `assigned_at`, `dispatched_at`, `delivered_at`.
+- `dispatch` returns `409` (was 500) when the inventory row is missing or inconsistent.
+
+### Added
+- `PUT /customers/{id}/courier` (admin), `GET /customers/{id}/history` (admin, employee).
+- `PUT /orders/{id}/courier` (admin), `POST /orders/{id}/check-load` (admin, employee), `GET /orders/{id}/events`.
+- Handovers: `POST /orders/{id}/handover`, `GET /orders/handovers`, `POST /orders/handovers/{id}/accept|decline|withdraw`.
+- `GET /users/couriers`.
+- Seed: the demo customer belongs to the demo courier.
+- `tests/test_courier_flow.py` (13 tests); updated customer and cancel tests for the new rules.
+
+### Verified
+- All 70 backend tests pass against `oil_logistics_test`. The migration was tested up, down and up again; `alembic check` shows no drift.
+- Real database backed up to `~/oil-backups/before_step3_migration.sql`, then migrated by the backend on start.
+  The courier logs in and sees his 13 orders and 1 customer; no 500 errors in the log.
+
+### Known gaps
+- No frontend screens yet for creating orders as a courier, handovers, check-load or the history views (API only).
+  The existing courier screen keeps working (it now receives only the courier's own orders).
+
 ## 2026-12-20 - Step 2f: safe manual stock adjustment
 
 ### Changed API behaviour (no schema changes)

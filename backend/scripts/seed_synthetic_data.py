@@ -15,6 +15,7 @@ from app.models.models import (
     Customer,
     Inventory,
     StockMovement,
+    CustomerCourierAssignment,
 )
 
 def hash_password(password: str) -> str:
@@ -99,9 +100,12 @@ def seed_database():
             address="Sumqayit Highway Km 12",
             latitude=40.4500,
             longitude=49.7500,
+            courier_id=courier_user.id,
         )
         db.add(customer)
         db.flush()
+        db.add(CustomerCourierAssignment(customer_id=customer.id, courier_id=courier_user.id,
+                                         assigned_by_id=admin_user.id, note="seed"))
 
         print("Seeding inventory stock & recording stock movements...")
         for product in products:

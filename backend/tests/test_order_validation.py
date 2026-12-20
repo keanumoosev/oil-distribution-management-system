@@ -124,9 +124,10 @@ def test_cancel_dispatched_returns_400(stock, staff):
     assert cancel(order_id, staff).status_code == 400
 
 
-def test_courier_cannot_cancel(stock, staff, auth_headers):
+def test_other_courier_cannot_cancel(stock, staff, auth_headers):
+    """A courier who does not own the order cannot see it, so it looks like 404."""
     order_id = create(stock, staff).json()["id"]
-    assert cancel(order_id, auth_headers(UserRole.COURIER)).status_code == 403
+    assert cancel(order_id, auth_headers(UserRole.COURIER)).status_code == 404
     cancel(order_id, staff)
 
 

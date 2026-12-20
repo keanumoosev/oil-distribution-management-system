@@ -10,10 +10,16 @@ os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(48))
 
 
 @pytest.fixture
-def auth_headers():
-    """Factory: auth_headers(UserRole.COURIER) -> Authorization header for a temporary user.
+def auth_headers(make_user):
+    """Factory: auth_headers(UserRole.COURIER) -> Authorization header for a temporary user."""
+    return lambda role: make_user(role)[1]
 
-    Users created here are deleted after the test.
+
+@pytest.fixture
+def make_user():
+    """Factory: make_user(role) -> (user_id, Authorization header) for a temporary user.
+
+    Users created here are deleted after the test (or deactivated if other rows reference them).
     """
     from app.core.security import create_access_token, get_password_hash
     from app.db.session import SessionLocal
@@ -32,7 +38,7 @@ def auth_headers():
         db.add(user)
         db.commit()
         created.append(user.id)
-        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+        return user.id, {"Authorization": f"Bearer {create_access_token(user.id)}"}
 
     yield make
     db.rollback()

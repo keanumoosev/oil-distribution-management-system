@@ -13,6 +13,8 @@ from sqlalchemy import (
     ForeignKey,
     UniqueConstraint,
     Float,
+    Index,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.dialects.postgresql import UUID
@@ -92,7 +94,9 @@ class User(Base):
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
 
-    orders_created: Mapped[List["Order"]] = relationship(back_populates="created_by_user")
+    orders_created: Mapped[List["Order"]] = relationship(
+        back_populates="created_by_user", foreign_keys="Order.created_by_id"
+    )
     deliveries_assigned: Mapped[List["Delivery"]] = relationship(back_populates="courier")
 
 class Customer(Base):
@@ -104,11 +108,14 @@ class Customer(Base):
     address: Mapped[str] = mapped_column(Text, nullable=False)
     latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    # The courier who owns this customer (takes their phone orders). Null only for legacy rows.
+    courier_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
     )
 
     orders: Mapped[List["Order"]] = relationship(back_populates="customer")
+    courier: Mapped[Optional["User"]] = relationship(foreign_keys=[courier_id])
 
 class Inventory(Base):
     __tablename__ = "inventory"
@@ -135,6 +142,8 @@ class Order(Base):
     customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"), nullable=False)
     source_location_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("locations.id"), nullable=False)
     created_by_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    # The courier responsible for this order: the customer's courier, or whoever accepted a handover.
+    courier_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     status: Mapped[OrderStatus] = mapped_column(String(30), default=OrderStatus.DRAFT, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
@@ -147,7 +156,8 @@ class Order(Base):
     )
 
     customer: Mapped["Customer"] = relationship(back_populates="orders")
-    created_by_user: Mapped["User"] = relationship(back_populates="orders_created")
+    created_by_user: Mapped["User"] = relationship(back_populates="orders_created", foreign_keys=[created_by_id])
+    courier: Mapped[Optional["User"]] = relationship(foreign_keys=[courier_id])
     items: Mapped[List["OrderItem"]] = relationship(back_populates="order", cascade="all, delete-orphan")
     deliveries: Mapped[List["Delivery"]] = relationship(back_populates="order")
 
@@ -199,3 +209,71 @@ class StockMovement(Base):
     )
 
     location: Mapped["Location"] = relationship(back_populates="stock_movements")
+
+
+class HandoverStatus(str, PyEnum):
+    PENDING = "pending"
+    ACCEPTED = "accepted"
+    DECLINED = "declined"
+    CANCELLED = "cancelled"
+
+
+class CustomerCourierAssignment(Base):
+    """History of which courier owned a customer and when (business rule 6). Rows are never deleted."""
+    __tablename__ = "customer_courier_history"
+    __table_args__ = (
+        # At most one open (current) assignment per customer.
+        Index("uq_customer_open_assignment", "customer_id", unique=True,
+              postgresql_where=text("ended_at IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    customer_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("customers.id"), nullable=False, index=True)
+    courier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    assigned_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True)  # null = migration
+    note: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    ended_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class OrderHandover(Base):
+    """A courier offering one order to another courier (or to any courier when to_courier_id is null)."""
+    __tablename__ = "order_handovers"
+    __table_args__ = (
+        Index("uq_order_pending_handover", "order_id", unique=True,
+              postgresql_where=text("status = 'pending'")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    from_courier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    to_courier_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    status: Mapped[HandoverStatus] = mapped_column(String(20), default=HandoverStatus.PENDING, nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    order: Mapped["Order"] = relationship()
+
+
+class OrderEvent(Base):
+    """Audit log: one row per action on an order (replaces the courier's paper notebook)."""
+    __tablename__ = "order_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("orders.id"), nullable=False, index=True)
+    actor_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("users.id"), nullable=True)  # null = migration
+    action: Mapped[str] = mapped_column(String(30), nullable=False)
+    from_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    to_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+
+    actor: Mapped[Optional["User"]] = relationship()

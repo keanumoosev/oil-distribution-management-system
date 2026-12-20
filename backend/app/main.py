@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.api.v1 import auth, products, locations, inventory, customers, orders  # ADDED customers, orders
+from app.api.v1 import auth, products, locations, inventory, customers, orders, users
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -24,7 +24,8 @@ app.include_router(products.router, prefix="/api/v1/products", tags=["Products"]
 app.include_router(locations.router, prefix="/api/v1/locations", tags=["Locations"])
 app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["Inventory"])
 app.include_router(customers.router, prefix="/api/v1/customers", tags=["Customers"])  # NEW
-app.include_router(orders.router, prefix="/api/v1/orders", tags=["Orders"])  # NEW
+app.include_router(orders.router, prefix="/api/v1/orders", tags=["Orders"])
+app.include_router(users.router, prefix="/api/v1/users", tags=["Users"])
 
 
 @app.get("/health", tags=["Health"])

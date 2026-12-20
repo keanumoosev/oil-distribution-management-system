@@ -11,11 +11,11 @@ Status marks: ✅ enforced, ⚠️ partly enforced, ❌ not enforced.
 | # | Rule (from `docs/AGENTS.md`) | Status | What the code does |
 |---|------------------------------|:------:|--------------------|
 | 1 | Every customer belongs to the company | ⚠️ | True only implicitly: there is one database and no tenant concept. Nothing models or enforces "the company". |
-| 2 | Every customer has a primary assigned courier | ❌ | `customers` has no courier field. Customers can be created with no courier at all. |
-| 3 | Orders inherit the customer's assigned courier | ❌ | Orders have no courier. The delivery row is created at confirm with `courier_id = NULL` and is never updated. |
-| 4 | Only authorized administrators can reassign customers | ❌ | No reassignment operation exists to protect. |
-| 5 | Couriers cannot take unauthorized orders | ❌ | Any courier can read every order (`GET /orders`) and deliver any dispatched order (`POST /orders/{id}/deliver`). Only the order status is checked. |
-| 6 | Assignment history must be preserved | ❌ | No assignment data and no history table. |
+| 2 | Every customer has a primary assigned courier | ✅ | Step 3: a courier's new customer is theirs; admin/employee must name a courier. |
+| 3 | Orders inherit the customer's assigned courier | ✅ | Step 3: `orders.courier_id` copied from the customer (admin may override, logged). |
+| 4 | Only authorized administrators can reassign customers | ✅ | Step 3: `PUT /customers/{id}/courier` is admin-only. |
+| 5 | Couriers cannot take unauthorized orders | ✅ | Step 3: couriers see and act only on their own orders; another courier's order moves only through a handover the receiver accepts. |
+| 6 | Assignment history must be preserved | ✅ | Step 3: `customer_courier_history` and `order_events`. |
 | 7 | Administrators can access all authorized business records | ✅ | `require_role` always lets `admin` through, and no route restricts admin. |
 | 8 | Inventory changes must be recorded | ⚠️ | Physical stock changes (dispatch, manual adjustment, opening stock) write `stock_movements`. Reservation and release do not. Excel-import movements have no user. |
 
@@ -75,7 +75,25 @@ Detailed notes on rules 5 and 8:
 
 ---
 
-## C. Open questions that the rules do not answer
+## C. Decisions (owner, 2026-12-20)
+
+How the business works: a customer phones **their own courier** and orders. The courier writes the order down,
+confirms it, and loads the goods at the warehouse himself; a warehouse worker notes the load on a clipboard. The admin
+wants to see and control all of this. The app replaces the courier's paper notebook and the warehouse clipboard.
+
+1. Customers belong to the company; each is owned by one courier. Couriers do not give each other customers.
+2. A customer always has a courier: a courier's new customer is assigned to them; admin/employee must name one.
+3. Reassigning a customer is admin-only and rare (for example a courier leaving). Open orders stay with the courier who
+   took them; only new orders go to the new courier.
+4. An admin may move a single order to another courier; it is logged (`courier_changed`).
+5. Couriers create customers (for themselves) and orders (for their own customers), confirm, load (`dispatch`) and deliver them.
+6. Couriers see only their own customers and orders. A busy courier can **hand over** an order that is not loaded yet to
+   a named colleague or to any courier; it moves only when another courier accepts. The customer stays with the original courier.
+7. A warehouse worker (employee/admin) records `check-load` on a loaded order instead of the clipboard. It does not block the courier.
+8. Every order action is written to `order_events` (who, when, status before/after, note).
+9. GPS: not decided; not part of Step 3.
+
+### Former open questions (answered above)
 
 These need an owner decision before any assignment feature is designed. See `DEVELOPMENT_ROADMAP.md`.
 
