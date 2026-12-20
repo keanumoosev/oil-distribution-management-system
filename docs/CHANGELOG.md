@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-20 - Step 2d: permissions on products and customers
+
+### Changed API behaviour (no schema changes)
+- `GET /products` requires login (was public; `401` without a token). No frontend page or the Telegram bot used it anonymously.
+- `POST /customers` is limited to `admin` and `employee`; couriers get `403`. `GET /customers` stays open to all logged-in roles
+  because the map and order pages read it.
+
+### Added
+- `tests/conftest.py` fixture `auth_headers(role)` (temporary user per role, deleted after the test); `tests/test_permissions.py` (8 tests).
+- `docs/API_DOCUMENTATION.md` updated for Steps 2b-2d (401 table, bcrypt-only login, products, customers).
+
+### Verified
+- All 33 backend tests pass against `oil_logistics_test`.
+
 ## 2026-12-20 - Step 2c: strong SECRET_KEY, 401 for every token failure
 
 ### Security (no schema changes)

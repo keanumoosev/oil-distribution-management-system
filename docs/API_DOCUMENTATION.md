@@ -16,10 +16,10 @@ Documents the routes that exist in `backend/app/api/v1/` as of 2026-11-18. Nothi
 
 | Status | When |
 |--------|------|
-| 401 | No token (`Not authenticated`), or wrong login credentials |
-| 403 | Token that cannot be decoded (`Could not validate credentials`), or role not allowed (`Not enough permissions to perform this operation`) |
-| 404 | Token's user no longer exists; or order / product not found |
-| 400 | Inactive user; business-rule failure (message in `detail`) |
+| 401 | No token (`Not authenticated`); wrong login credentials; invalid, expired or forged token, or token of a deleted or inactive user (`Could not validate credentials`). Always with `WWW-Authenticate: Bearer`. |
+| 403 | Role not allowed (`Not enough permissions to perform this operation`) |
+| 404 | Order / product not found |
+| 400 | Business-rule failure (message in `detail`) |
 | 422 | Request body or parameter fails Pydantic validation |
 | 500 | Unhandled database errors (for example an unknown customer id on order create, or a constraint violation) |
 
@@ -44,7 +44,7 @@ All errors use FastAPI's `{"detail": "..."}` shape.
 Public. Form fields: `username` (the email), `password`.
 Response `200`: `{"access_token": "<jwt>", "token_type": "bearer"}`.
 Failure `401`: `Incorrect email or password`.
-Token: HS256, claims `sub` (user id) and `exp` (8 days). Passwords are verified with bcrypt; if that fails, an unsalted SHA-256 hex digest is also accepted (seed-data fallback).
+Token: HS256, claims `sub` (user id) and `exp` (8 days). Passwords are verified with bcrypt only (the SHA-256 seed fallback was removed in Step 2b; convert old seed users with `scripts/rehash_seed_users.py`).
 
 ### `GET /auth/me`  ✅
 Any user. Response: `id`, `email`, `full_name`, `role`, `is_active`, `created_at`.
@@ -53,7 +53,8 @@ Any user. Response: `id`, `email`, `full_name`, `role`, `is_active`, `created_at
 
 ## 4. Products: `/api/v1/products`
 
-### `GET /products`  ⚠️ **no authentication required**
+### `GET /products`  ✅
+Any logged-in user (`401` without a token).
 Query: `skip` (default 0), `limit` (default 50, max 100), `search` (name or SKU, case-insensitive substring), `brand` (case-insensitive exact), `category` (case-insensitive exact).
 Returns active products only. Item fields: `id, sku, name, brand, category, viscosity_grade, package_type, unit_capacity, unit_of_measure, base_price, is_active, created_at`.
 
@@ -92,7 +93,7 @@ Known defects (see `ARCHITECTURE.md` §6.4): no row lock; `quantity_delta = 0` i
 Any user, including couriers. Unpaginated. Fields: `id, name, phone, address, latitude?, longitude?, created_at`.
 
 ### `POST /customers`  ⚠️
-Any user, including couriers. Body: `name, phone, address, latitude?, longitude?`. Returns `200` with the created customer (not 201). No duplicate check, no coordinate range check.
+`admin`, `employee` (couriers get `403`). Body: `name, phone, address, latitude?, longitude?`. Returns `200` with the created customer (not 201). No duplicate check, no coordinate range check.
 
 There is no courier field in the request or response.
 

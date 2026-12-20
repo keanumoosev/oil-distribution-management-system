@@ -65,8 +65,8 @@ Findings from reading the code (file: issue):
 3. DONE (2c): config refuses known/short `SECRET_KEY` unless `ALLOW_INSECURE_DEV_SECRET=true`. The user's `.env` had the
    `.env.example` placeholder; they were told to generate a new key. `tests/conftest.py` sets a random test key.
 4. DONE (2c): `deps.py` returns 401 + `WWW-Authenticate: Bearer` for every token failure. Tests: `tests/test_token_security.py`.
-5. `backend/app/api/v1/products.py`: the GET list has no auth. Require login (confirm no public client first).
-6. `backend/app/api/v1/customers.py`: any logged-in user, including couriers, can create customers. Restrict to admin/employee.
+5. DONE (2d): `backend/app/api/v1/products.py`: the GET list has no auth. Require login (confirm no public client first).
+6. DONE (2d): `backend/app/api/v1/customers.py`: any logged-in user, including couriers, can create customers. Restrict to admin/employee.
 7. `backend/app/services/order_service.py` and `schemas.py`: validate that the customer and source location exist
    (404, not 500) and require at least one item (`OrderCreate.items` min length 1). Note the service flushes the order
    before validating products, so check the order of operations.

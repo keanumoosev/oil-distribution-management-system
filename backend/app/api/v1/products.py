@@ -17,8 +17,9 @@ def list_products(
     search: Optional[str] = None,
     brand: Optional[str] = None,
     category: Optional[str] = None,
+    current_user: User = Depends(deps.get_current_user),
 ):
-    """Lists sellable products with optional search and brand/category filtering."""
+    """Lists sellable products (login required) with optional search and brand/category filtering."""
     query = db.query(Product).filter(Product.is_active == True)
 
     if search:

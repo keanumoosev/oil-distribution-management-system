@@ -1,6 +1,42 @@
 import os
 import secrets
+import uuid
+
+import pytest
 
 # The app refuses weak SECRET_KEYs at import time; give the test run a random strong one
 # unless the caller already set a key.
 os.environ.setdefault("SECRET_KEY", secrets.token_urlsafe(48))
+
+
+@pytest.fixture
+def auth_headers():
+    """Factory: auth_headers(UserRole.COURIER) -> Authorization header for a temporary user.
+
+    Users created here are deleted after the test.
+    """
+    from app.core.security import create_access_token, get_password_hash
+    from app.db.session import SessionLocal
+    from app.models.models import User
+
+    db = SessionLocal()
+    created = []
+
+    def make(role):
+        user = User(
+            full_name=f"Test {role.value}",
+            email=f"{role.value}-{uuid.uuid4().hex[:8]}@example.com",
+            password_hash=get_password_hash("test-pass-123"),
+            role=role,
+        )
+        db.add(user)
+        db.commit()
+        created.append(user.id)
+        return {"Authorization": f"Bearer {create_access_token(user.id)}"}
+
+    yield make
+    db.rollback()
+    if created:
+        db.query(User).filter(User.id.in_(created)).delete(synchronize_session=False)
+        db.commit()
+    db.close()
