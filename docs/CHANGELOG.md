@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-12-20 - Step 2c: strong SECRET_KEY, 401 for every token failure
+
+### Security (no schema changes)
+- The backend refuses to start when `SECRET_KEY` is a publicly known value (the code default or the `.env.example`
+  placeholder) or shorter than 32 characters. `ALLOW_INSECURE_DEV_SECRET=true` overrides this for local development only.
+  `docker-compose.yml` no longer supplies a default key.
+- Changing `SECRET_KEY` logs out everyone who is logged in: tokens signed with the old key stop working.
+
+### Changed API behaviour
+- Invalid, expired or forged tokens now return **401** with `WWW-Authenticate: Bearer` (was 403). A token whose user
+  was deleted or deactivated also returns 401 (was 404 / 400). A token with a missing or malformed subject returns 401
+  (could previously crash with a 500). The frontend already logs out on 401, so expired sessions now end cleanly.
+
+### Added
+- `backend/tests/conftest.py` (random strong test key), `backend/tests/test_token_security.py` (14 tests).
+
+### Verified
+- All 25 backend tests pass against `oil_logistics_test`.
+
 ## 2026-12-20 - Step 2a/2b: remove hard-coded credentials, bcrypt-only login
 
 ### Security (no schema or API-contract changes)

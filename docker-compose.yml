@@ -26,7 +26,9 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-adminpassword}@db:5432/${POSTGRES_DB:-engine_oil_logistics}
-      SECRET_KEY: ${SECRET_KEY:-super-secret-development-key}
+      # No default: the backend refuses to start without a strong SECRET_KEY in .env
+      SECRET_KEY: ${SECRET_KEY:-}
+      ALLOW_INSECURE_DEV_SECRET: ${ALLOW_INSECURE_DEV_SECRET:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
     depends_on:
       db:

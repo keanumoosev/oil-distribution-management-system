@@ -25,7 +25,7 @@ def legacy_user():
     db = SessionLocal()
     user = User(
         full_name="Legacy Hash Test",
-        email=f"legacy-{uuid.uuid4().hex[:8]}@test.local",
+        email=f"legacy-{uuid.uuid4().hex[:8]}@example.com",
         password_hash=sha256(PASSWORD),
         role=UserRole.COURIER,
     )
@@ -57,7 +57,7 @@ def test_sha256_hash_cannot_log_in(legacy_user):
 
 
 def test_unknown_email_returns_401():
-    assert login("nobody@test.local", PASSWORD).status_code == 401
+    assert login("nobody@example.com", PASSWORD).status_code == 401
 
 
 def test_rehash_dry_run_changes_nothing(legacy_user, monkeypatch):

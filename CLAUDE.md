@@ -62,9 +62,9 @@ Findings from reading the code (file: issue):
    the user was told to treat it as exposed. The old `Admin Manager` account may still have it; check it was reset or deactivated.
 2. DONE (2b): SHA-256 fallback removed from `auth.py`; seed uses bcrypt; `scripts/rehash_seed_users.py` (data only,
    `--dry-run`) converted the courier in the Docker DB. Tests: `tests/test_password_hashing.py`.
-3. `backend/app/core/config.py`: default `SECRET_KEY`. Refuse to start with the default unless an explicit dev flag is set.
-4. `backend/app/api/deps.py`: an invalid token returns 403. Use 401 with `WWW-Authenticate: Bearer`. The frontend
-   interceptor only handles 401, so expired tokens currently do not log the user out.
+3. DONE (2c): config refuses known/short `SECRET_KEY` unless `ALLOW_INSECURE_DEV_SECRET=true`. The user's `.env` had the
+   `.env.example` placeholder; they were told to generate a new key. `tests/conftest.py` sets a random test key.
+4. DONE (2c): `deps.py` returns 401 + `WWW-Authenticate: Bearer` for every token failure. Tests: `tests/test_token_security.py`.
 5. `backend/app/api/v1/products.py`: the GET list has no auth. Require login (confirm no public client first).
 6. `backend/app/api/v1/customers.py`: any logged-in user, including couriers, can create customers. Restrict to admin/employee.
 7. `backend/app/services/order_service.py` and `schemas.py`: validate that the customer and source location exist
