@@ -13,7 +13,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -25,6 +25,11 @@ app.include_router(locations.router, prefix="/api/v1/locations", tags=["Location
 app.include_router(inventory.router, prefix="/api/v1/inventory", tags=["Inventory"])
 app.include_router(customers.router, prefix="/api/v1/customers", tags=["Customers"])  # NEW
 app.include_router(orders.router, prefix="/api/v1/orders", tags=["Orders"])  # NEW
+
+
+@app.get("/health", tags=["Health"])
+def health():
+    return {"status": "ok"}
 
 @app.get("/")
 def root():

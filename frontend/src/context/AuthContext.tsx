@@ -11,7 +11,7 @@ interface User {
 interface AuthContextType {
   user: User | null;
   token: string | null;
-  login: (token: string) => Promise<void>;
+  login: (token: string) => Promise<User>;
   logout: () => void;
   isLoading: boolean;
 }
@@ -47,9 +47,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('auth-unauthorized', handleUnauthorized);
   }, [token]);
 
-  const login = async (newToken: string) => {
+  // Load the profile BEFORE returning, so the caller can navigate straight away
+  // (otherwise ProtectedRoute sees user === null and bounces back to /login).
+  const login = async (newToken: string): Promise<User> => {
     localStorage.setItem('access_token', newToken);
-    setToken(newToken);
+    try {
+      const response = await api.get('/auth/me');
+      setUser(response.data);
+      setToken(newToken);
+      return response.data;
+    } catch (error) {
+      localStorage.removeItem('access_token');
+      throw error;
+    }
   };
 
   const logout = () => {

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" font-family="Arial, sans-serif" font-size="13">
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker></defs>
+<rect width="980" height="600" fill="#f8fafc"/>
+<text x="490" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#0f172a">Engine Oil Logistics — Telegram avtomatlaşdırma arxitekturası</text>
+
+<!-- GitHub -->
+<rect x="20" y="70" width="190" height="200" rx="10" fill="#e2e8f0" stroke="#64748b"/>
+<text x="115" y="95" text-anchor="middle" font-weight="bold">GitHub</text>
+<rect x="35" y="108" width="160" height="38" rx="6" fill="#fff" stroke="#94a3b8"/><text x="115" y="132" text-anchor="middle">Repo (kod + Dockerfile)</text>
+<rect x="35" y="156" width="160" height="38" rx="6" fill="#fff" stroke="#94a3b8"/><text x="115" y="180" text-anchor="middle">Actions: test → build</text>
+<rect x="35" y="204" width="160" height="38" rx="6" fill="#fff" stroke="#94a3b8"/><text x="115" y="228" text-anchor="middle">GHCR (Docker image)</text>
+
+<!-- VM -->
+<rect x="270" y="60" width="480" height="440" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+<text x="510" y="85" text-anchor="middle" font-weight="bold" fill="#1d4ed8">Ubuntu VM — Docker Compose</text>
+<rect x="290" y="105" width="440" height="60" rx="8" fill="#fff" stroke="#2563eb"/>
+<text x="510" y="130" text-anchor="middle" font-weight="bold">telegram_bot (Python 3.11)</text>
+<text x="510" y="150" text-anchor="middle" fill="#475569">restart: unless-stopped • JobQueue: hər gün 09:00 + hər 60 dəq.</text>
+<rect x="290" y="210" width="200" height="60" rx="8" fill="#fff" stroke="#16a34a"/>
+<text x="390" y="235" text-anchor="middle" font-weight="bold">db (PostgreSQL 15)</text><text x="390" y="255" text-anchor="middle" fill="#475569">inventory, orders, deliveries</text>
+<rect x="530" y="210" width="200" height="60" rx="8" fill="#fff" stroke="#94a3b8"/>
+<text x="630" y="235" text-anchor="middle" font-weight="bold">backend (FastAPI)</text><text x="630" y="255" text-anchor="middle" fill="#475569">yazır → DB (sifariş, stok)</text>
+<rect x="290" y="310" width="200" height="50" rx="8" fill="#fff" stroke="#94a3b8"/>
+<text x="390" y="340" text-anchor="middle" font-weight="bold">frontend (React/Nginx)</text>
+<rect x="530" y="310" width="200" height="50" rx="8" fill="#fff" stroke="#94a3b8"/>
+<text x="630" y="340" text-anchor="middle" font-weight="bold">volume: bot_state</text>
+<text x="510" y="400" text-anchor="middle" fill="#475569">Bot yalnız OXUYUR (SELECT) — bazanı dəyişmir</text>
+<text x="510" y="420" text-anchor="middle" fill="#475569">state.json: eyni xəbərdarlığı təkrar göndərməmək üçün</text>
+
+<!-- Telegram -->
+<rect x="800" y="70" width="160" height="110" rx="10" fill="#e0f2fe" stroke="#0284c7"/>
+<text x="880" y="100" text-anchor="middle" font-weight="bold">Telegram Bot API</text>
+<text x="880" y="122" text-anchor="middle" fill="#475569">api.telegram.org</text>
+<text x="880" y="142" text-anchor="middle" fill="#475569">(HTTPS, long polling)</text>
+<rect x="800" y="250" width="160" height="110" rx="10" fill="#fef9c3" stroke="#ca8a04"/>
+<text x="880" y="285" text-anchor="middle" font-weight="bold">İstifadəçi / Menecer</text>
+<text x="880" y="308" text-anchor="middle" fill="#475569">Telefon: mesaj + düymələr</text>
+<text x="880" y="328" text-anchor="middle" fill="#475569">Hesabat + xəbərdarlıq</text>
+
+<!-- arrows -->
+<path d="M115 146 L115 156" stroke="#334155" marker-end="url(#a)"/>
+<path d="M115 194 L115 204" stroke="#334155" marker-end="url(#a)"/>
+<path d="M195 223 L290 130" stroke="#334155" stroke-dasharray="5,4" marker-end="url(#a)"/>
+<text x="40" y="300" fill="#334155">CD: SSH → docker compose pull/up</text>
+<path d="M390 165 L390 210" stroke="#16a34a" stroke-width="2" marker-end="url(#a)"/>
+<text x="398" y="192" fill="#15803d">SQL SELECT</text>
+<path d="M530 240 L490 240" stroke="#334155" marker-end="url(#a)"/>
+<path d="M730 135 L800 120" stroke="#0284c7" stroke-width="2" marker-end="url(#a)"/>
+<text x="745" y="112" fill="#0369a1">sendMessage</text>
+<path d="M880 180 L880 250" stroke="#0284c7" stroke-width="2" marker-end="url(#a)"/>
+<text x="888" y="220" fill="#0369a1">push mesaj</text>
+<path d="M850 250 L850 180" stroke="#ca8a04" stroke-width="2" marker-end="url(#a)"/>
+<text x="770" y="222" fill="#a16207">düymə klik</text>
+<path d="M800 150 L730 150" stroke="#ca8a04" marker-end="url(#a)"/>
+<text x="560" y="480" fill="#475569">Əlavə: backend/frontend əvvəlki layihənin mövcud servisləridir</text>
+</svg>

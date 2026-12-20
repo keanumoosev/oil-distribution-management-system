@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { KeyRound, Mail } from 'lucide-react';
 
@@ -23,12 +23,12 @@ const Login = () => {
       params.append('username', email);
       params.append('password', password);
 
-      const response = await axios.post('http://localhost:8000/api/v1/auth/login', params, {
+      const response = await api.post('/auth/login', params, {
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
       });
 
-      await login(response.data.access_token);
-      navigate('/');
+      const loggedInUser = await login(response.data.access_token);
+      navigate(loggedInUser.role === 'courier' ? '/courier' : '/', { replace: true });
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Failed to login. Check your credentials.');
     } finally {

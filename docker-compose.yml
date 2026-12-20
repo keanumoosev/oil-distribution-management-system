@@ -1,18 +1,22 @@
-version: '3.8'
-
 services:
   db:
     image: postgres:15
     container_name: logistics_db
     restart: always
     environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: adminpassword
-      POSTGRES_DB: engine_oil_logistics
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adminpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-engine_oil_logistics}
+    # Bound to localhost only: other containers reach it as db:5432, the internet cannot.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   backend:
     build: ./backend
@@ -21,19 +25,46 @@ services:
     ports:
       - "8000:8000"
     environment:
-      # We change 'localhost' to 'db' so the backend can find the database container
-      - DATABASE_URL=postgresql://admin:adminpassword@db:5432/engine_oil_logistics
+      DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-adminpassword}@db:5432/${POSTGRES_DB:-engine_oil_logistics}
+      SECRET_KEY: ${SECRET_KEY:-super-secret-development-key}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api/v1}
     container_name: logistics_frontend
     restart: always
     ports:
-      - "5173:80" # Maps the standard Nginx port 80 to your familiar 5173
+      - "5173:80"
     depends_on:
       - backend
 
+  # Optional: start with  docker compose --profile bot up -d
+  telegram_bot:
+    profiles: ["bot"]
+    image: ${BOT_IMAGE:-ghcr.io/keanumoosev/oil-stock-bot:latest}
+    build: ./automation
+    container_name: logistics_telegram_bot
+    restart: unless-stopped
+    env_file: ./automation/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-adminpassword}@db:5432/${POSTGRES_DB:-engine_oil_logistics}
+    volumes:
+      - bot_state:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
+  bot_state:
