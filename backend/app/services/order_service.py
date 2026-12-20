@@ -5,8 +5,12 @@ from sqlalchemy.orm import Session
 
 from app.models.models import (
     Order, OrderItem, OrderStatus, Product, Inventory, 
-    StockMovement, User, Delivery, DeliveryStatus
+    StockMovement, User, Delivery, DeliveryStatus, Customer, Location
 )
+
+# Statuses that hold a stock reservation (set on confirm, released on cancel or dispatch).
+RESERVED_STATUSES = {OrderStatus.CONFIRMED, OrderStatus.ALLOCATED}
+CANCELLABLE_STATUSES = {OrderStatus.DRAFT} | RESERVED_STATUSES
 
 class OrderService:
     @staticmethod
@@ -14,6 +18,23 @@ class OrderService:
         return f"ORD-{int(time.time())}-{str(uuid.uuid4())[:4].upper()}"
 
     def create_draft_order(self, db: Session, order_in, current_user: User) -> Order:
+        # Validate everything before writing anything, so a bad request never leaves a partial order.
+        if not order_in.items:
+            raise HTTPException(status_code=400, detail="Order must contain at least one item")
+        if not db.get(Customer, order_in.customer_id):
+            raise HTTPException(status_code=404, detail=f"Customer {order_in.customer_id} not found")
+        if not db.get(Location, order_in.source_location_id):
+            raise HTTPException(status_code=404, detail=f"Location {order_in.source_location_id} not found")
+
+        products = {}
+        for item_in in order_in.items:
+            if item_in.product_id in products:
+                raise HTTPException(status_code=400, detail=f"Duplicate product {item_in.product_id} in order")
+            product = db.get(Product, item_in.product_id)
+            if not product:
+                raise HTTPException(status_code=404, detail=f"Product {item_in.product_id} not found")
+            products[item_in.product_id] = product
+
         order = Order(
             order_number=self.generate_order_number(),
             customer_id=order_in.customer_id,
@@ -24,18 +45,8 @@ class OrderService:
         db.add(order)
         db.flush()
 
-        # Prevent duplicate products in the same order payload
-        seen_products = set()
-
         for item_in in order_in.items:
-            if item_in.product_id in seen_products:
-                raise HTTPException(status_code=400, detail=f"Duplicate product {item_in.product_id} in order")
-            seen_products.add(item_in.product_id)
-
-            product = db.query(Product).filter(Product.id == item_in.product_id).first()
-            if not product:
-                raise HTTPException(status_code=404, detail=f"Product {item_in.product_id} not found")
-            
+            product = products[item_in.product_id]
             order_item = OrderItem(
                 order_id=order.id,
                 product_id=product.id,
@@ -129,15 +140,23 @@ class OrderService:
         if not order:
             raise HTTPException(status_code=404, detail="Order not found")
 
-        if order.status == OrderStatus.DISPATCHED or order.status == OrderStatus.DELIVERED:
+        if order.status == OrderStatus.CANCELLED:
+            raise HTTPException(status_code=400, detail="Order is already cancelled")
+        if order.status not in CANCELLABLE_STATUSES:
             raise HTTPException(status_code=400, detail="Cannot cancel a dispatched or delivered order")
 
-        if order.status == OrderStatus.CONFIRMED:
-            # Release reservations
+        if order.status in RESERVED_STATUSES:
+            # Release reservations. A missing row or a too-small reservation means the stock data is
+            # inconsistent: refuse (nothing is committed) instead of crashing or breaking the CHECK constraint.
             for item in order.items:
                 inventory = db.query(Inventory).filter_by(
                     location_id=order.source_location_id, product_id=item.product_id
                 ).with_for_update().first()
+                if not inventory or inventory.reserved_quantity < item.quantity:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Cannot release reservation for {item.product.name}: inventory record is missing or inconsistent",
+                    )
                 inventory.reserved_quantity -= item.quantity
             
             delivery = db.query(Delivery).filter(Delivery.order_id == order.id).first()

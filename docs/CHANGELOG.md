@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-20 - Step 2e: order validation and cancel endpoint
+
+### Changed API behaviour (no schema changes)
+- `POST /orders` validates the customer, source location and every product **before** creating the order: unknown ids
+  return `404` (unknown customer/location used to be a 500), and a failed request no longer leaves a half-written order.
+  An empty `items` list returns `422` (was accepted).
+
+### Added
+- `POST /orders/{id}/cancel` (`admin`, `employee`) using the existing `OrderService.cancel_order`. Cancelling twice returns
+  `400` (was a silent no-op). If the reservation cannot be released (inventory row missing or too small) it returns `409`
+  and changes nothing; it used to crash on the missing row.
+- `tests/test_order_validation.py` (12 tests).
+
+### Verified
+- All 45 backend tests pass against `oil_logistics_test`.
+
 ## 2026-12-20 - Step 2d: permissions on products and customers
 
 ### Changed API behaviour (no schema changes)

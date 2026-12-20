@@ -21,7 +21,8 @@ Documents the routes that exist in `backend/app/api/v1/` as of 2026-11-18. Nothi
 | 404 | Order / product not found |
 | 400 | Business-rule failure (message in `detail`) |
 | 422 | Request body or parameter fails Pydantic validation |
-| 500 | Unhandled database errors (for example an unknown customer id on order create, or a constraint violation) |
+| 409 | Stock data is inconsistent with the request (order cancel) |
+| 500 | Unhandled database errors (for example a constraint violation) |
 
 All errors use FastAPI's `{"detail": "..."}` shape.
 
@@ -120,13 +121,16 @@ Any user, including couriers. Returns **all** orders, unpaginated, with full cus
 { "customer_id": "uuid", "source_location_id": "uuid",
   "items": [ { "product_id": "uuid", "quantity": 2 } ] }
 ```
-Creates a `draft`. Returns `200`. Errors: `400` duplicate product in the items; `404` product not found; `422` quantity not greater than 0. Not validated: customer id, location id (fail as 500), empty `items` list (accepted).
+Creates a `draft`. Returns `200`. Everything is validated before anything is written. Errors: `400` duplicate product in the items; `404` customer, location or product not found; `422` empty `items` list or quantity not greater than 0.
 
 ### `POST /orders/{order_id}/confirm`  ✅
 `admin`, `employee`. Order must be `draft` (`400` otherwise). Needs an inventory row at the source location (`400` if missing) and `available_quantity >= quantity` (`400 Insufficient stock...`). Reserves stock, sets `confirmed`, creates a `pending` delivery without courier. `404` if the order does not exist.
 
 ### `POST /orders/{order_id}/dispatch`  ⚠️
 `admin`, `employee`. Order must be `confirmed` (`400` otherwise). Releases the reservation, deducts physical stock, writes a `dispatch` stock movement per item, sets delivery `in_transit` and order `dispatched`. **No courier is selected or recorded.**
+
+### `POST /orders/{order_id}/cancel`  ✅
+`admin`, `employee`. Allowed for `draft` and `confirmed` orders; a confirmed order's stock reservation is released and its delivery set to `cancelled`. Errors: `400` already cancelled, or dispatched/delivered; `404` order not found; `409` the reservation cannot be released because the inventory row is missing or holds less than the order reserved (nothing is changed).
 
 ### `POST /orders/{order_id}/deliver`  ⚠️
 `admin`, `courier`. Order must be `dispatched` (`400` otherwise). Sets order and delivery to `delivered`. **Any courier can deliver any dispatched order**; the acting user and time are not stored.
@@ -139,7 +143,6 @@ All three action routes lock the order row for the duration of the request, so c
 
 | Capability | Note |
 |------------|------|
-| Cancel order | `OrderService.cancel_order` exists; no route |
 | Get one order (`GET /orders/{id}`) | not present |
 | Update or delete orders, customers, products, locations | not present |
 | Courier assignment or reassignment, assignment history | not present |

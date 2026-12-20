@@ -39,6 +39,15 @@ def dispatch_order(
 ):
     return order_service.dispatch_order(db, order_id, current_user)
 
+@router.post("/{order_id}/cancel", response_model=OrderResponse)
+def cancel_order(
+    order_id: uuid.UUID,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_role([UserRole.ADMIN, UserRole.EMPLOYEE]))
+):
+    """Cancels a draft or confirmed order and releases any stock reservation."""
+    return order_service.cancel_order(db, order_id, current_user)
+
 @router.post("/{order_id}/deliver", response_model=OrderResponse)
 def deliver_order(
     order_id: uuid.UUID,

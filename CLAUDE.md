@@ -67,10 +67,10 @@ Findings from reading the code (file: issue):
 4. DONE (2c): `deps.py` returns 401 + `WWW-Authenticate: Bearer` for every token failure. Tests: `tests/test_token_security.py`.
 5. DONE (2d): `backend/app/api/v1/products.py`: the GET list has no auth. Require login (confirm no public client first).
 6. DONE (2d): `backend/app/api/v1/customers.py`: any logged-in user, including couriers, can create customers. Restrict to admin/employee.
-7. `backend/app/services/order_service.py` and `schemas.py`: validate that the customer and source location exist
+7. DONE (2e): `backend/app/services/order_service.py` and `schemas.py`: validate that the customer and source location exist
    (404, not 500) and require at least one item (`OrderCreate.items` min length 1). Note the service flushes the order
    before validating products, so check the order of operations.
-8. Add `POST /orders/{id}/cancel` (admin, employee) using the existing `OrderService.cancel_order`. Guard its missing
+8. DONE (2e): Add `POST /orders/{id}/cancel` (admin, employee) using the existing `OrderService.cancel_order`. Guard its missing
    inventory case (it dereferences `None`).
 9. `backend/app/api/v1/inventory.py` `/adjust`: reject `quantity_delta == 0`. The `reason` is prefixed with
    `manual_adjustment: ` and `StockMovement.reason` is String(50), so long reasons fail at the DB. A negative result

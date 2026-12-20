@@ -136,7 +136,7 @@ class OrderItemResponse(BaseModel):
 class OrderCreate(BaseModel):
     customer_id: uuid.UUID
     source_location_id: uuid.UUID
-    items: List[OrderItemCreate]
+    items: List[OrderItemCreate] = Field(..., min_length=1, description="At least one item")
 
 class OrderResponse(BaseModel):
     id: uuid.UUID
