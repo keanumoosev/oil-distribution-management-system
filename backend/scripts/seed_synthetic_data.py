@@ -1,11 +1,11 @@
 import sys
 from pathlib import Path
-import hashlib
 
 # Add parent directory to path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 from decimal import Decimal
+from app.core.security import get_password_hash
 from app.db.session import SessionLocal
 from app.models.models import (
     Location,
@@ -18,8 +18,8 @@ from app.models.models import (
 )
 
 def hash_password(password: str) -> str:
-    # Basic SHA256 hashing for seed setup; replaced by passlib/bcrypt in Auth milestone
-    return hashlib.sha256(password.encode()).hexdigest()
+    # Same bcrypt hashing as real accounts, so seed users can log in without a fallback.
+    return get_password_hash(password)
 
 def seed_database():
     db = SessionLocal()

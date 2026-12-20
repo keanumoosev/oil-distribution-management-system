@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-20 - Step 2a/2b: remove hard-coded credentials, bcrypt-only login
+
+### Security (no schema or API-contract changes)
+- Deleted `backend/scripts/update_admin.py`: it contained a hard-coded e-mail and password and was pushed to GitHub,
+  so that password stays visible in git history and must be treated as exposed. Use `scripts/create_admin.py` instead.
+- Login accepts only bcrypt hashes. The SHA-256 fallback in `api/v1/auth.py` is removed. `security.verify_password`
+  returns `False` (login answers 401) for a missing or unrecognized hash, where it used to raise an error.
+- `scripts/seed_synthetic_data.py` now hashes seed users with bcrypt (`get_password_hash`).
+
+### Added
+- `backend/scripts/rehash_seed_users.py` (data only, supports `--dry-run`): converts SHA-256 hashes of the known seed
+  users to bcrypt and lists any account it cannot convert, which then needs a password reset.
+- `backend/tests/test_password_hashing.py` (6 tests).
+
+### Data
+- The pre-Docker data lived in a local PostgreSQL 18 (`localhost:5432/oil_logistics`), not in the Docker volume. It was copied
+  into the Docker database with `pg_dump --data-only` (same migration `b87a3fb3a072`); backups are in `~/oil-backups/`, outside the repo.
+- Ran `rehash_seed_users.py` on the Docker database: 1 courier converted to bcrypt.
+
+### Verified
+- All 11 backend tests pass against a freshly migrated and seeded `oil_logistics_test` database.
+- Backend rebuilt; `/health` OK; courier login returns 200 after the rehash.
+
 ## 2026-12-20 - Step 1: make the stack runnable with one command
 
 ### Fixed (no schema or API-contract changes)

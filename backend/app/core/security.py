@@ -12,8 +12,17 @@ ALGORITHM = "HS256"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verifies a raw password against its stored bcrypt hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+    """Verifies a raw password against its stored bcrypt hash.
+
+    A missing or non-bcrypt hash (e.g. a legacy SHA-256 seed hash) never matches;
+    run scripts/rehash_seed_users.py or create_admin.py to fix such accounts.
+    """
+    if not hashed_password:
+        return False
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except ValueError:  # passlib raises UnknownHashError (a ValueError) for unrecognized hashes
+        return False
 
 
 def get_password_hash(password: str) -> str:

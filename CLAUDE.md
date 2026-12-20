@@ -1,0 +1,91 @@
+# Engine Oil Logistics: handoff for Claude Code
+
+Read this file first, then `docs/AGENTS.md` (project rules), `docs/ARCHITECTURE.md`,
+`docs/BUSINESS_RULES.md` and `docs/DEVELOPMENT_ROADMAP.md`.
+
+## How to work with this user
+- Reply in **English**. The user is learning Docker/Linux: give small steps and copy-paste commands.
+- Work **step by step**. Show a short plan and wait for approval before editing files.
+- **Never change the database schema without explicit approval** (docs/AGENTS.md). Keep API compatibility,
+  validate inputs, enforce permissions on the backend, test critical paths, update `docs/CHANGELOG.md`.
+- Never write real passwords or tokens into files, commits or chat. Do not commit `.env`.
+
+## What the project is
+Warehouse and distribution system for engine oil. FastAPI + SQLAlchemy 2 + Alembic + PostgreSQL (backend/),
+React + Vite + TypeScript + Tailwind v4 (frontend/), Telegram stock bot (automation/).
+Roles: admin, employee, courier. Order flow: draft -> confirmed -> dispatched -> delivered (cancel allowed before dispatch).
+
+## How to run (Docker is the intended way; do not start uvicorn or npm by hand)
+```bash
+cd ~/engine-oil-logistics
+docker compose up -d --build        # db + backend + frontend
+docker compose ps
+curl http://localhost:8000/health   # {"status":"ok"}
+```
+App: http://localhost:5173 . API docs: http://localhost:8000/docs . Telegram bot: `docker compose --profile bot up -d`.
+Create or reset an admin: `docker compose exec backend python scripts/create_admin.py --email ... --password ...`.
+Backend tests (need seeded data): `cd backend && python -m pytest -q -c ../pytest.ini --rootdir=.` with `DATABASE_URL` set.
+
+## Local database facts
+The Docker volume was created with user `oil_admin`, database `oil_logistics` (not `admin` / `engine_oil_logistics`).
+These values are in the user's root `.env` (POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB). Compose builds DATABASE_URL from them.
+The real data was originally in a local (non-Docker) PostgreSQL 18 on port 5432, now stopped. On 2026-12-20 it was copied
+into the Docker DB; backups are in `~/oil-backups/`. Run tests against the `oil_logistics_test` database in the Docker
+Postgres (migrated and seeded), never against `oil_logistics`: source `.env`, then set
+`DATABASE_URL=postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@localhost:5432/oil_logistics_test` and run pytest from `backend/` with `../venv/bin/python`.
+
+## Pitfalls already hit (do not repeat)
+1. **Shell variables beat `.env` in Compose.** VS Code had `python.terminal.useEnvFile: true`, which exported old
+   POSTGRES_* values into terminals, so the backend kept using the wrong user. It is now set to false. If the database
+   login fails, run `env | grep -E "POSTGRES|DATABASE"` and `docker compose config | grep DATABASE_URL`.
+2. **SQLAlchemy 2.1** treats plain `postgresql://` as psycopg v3. The project uses psycopg2, so
+   `Settings.SQLALCHEMY_DATABASE_URI` rewrites the URL to `postgresql+psycopg2://`. Keep that.
+3. `docker compose up -d` does not rebuild images. Use `--build` or `--force-recreate` after code or env changes.
+4. Heredoc commands (`cat > file <<'EOF'`) are for the terminal only. One was once pasted into `config.py` by mistake,
+   which crash-looped the backend with `NameError: name 'cat' is not defined`.
+5. Ports 5432 and 8000 may be taken by a local Postgres or a stray uvicorn. Check with `sudo ss -ltnp | grep -E ':8000|:5432'`.
+6. Unpinned requirements break builds. Pinning versions is planned for Step 5.
+
+## Done so far
+- **Step 1 (runnable stack), done and verified:** config reads DATABASE_URL, SECRET_KEY, CORS_ORIGINS from the environment;
+  `alembic upgrade head` runs on backend start; `/health`; healthchecks; `VITE_API_URL` build arg; `create_admin.py`;
+  root `.gitignore` and `.env.example`; bot behind compose profile `bot`; missing pandas and email-validator added.
+- **Login fix:** `AuthContext.login()` now loads the profile before returning (it used to need two attempts);
+  `Login.tsx` uses the shared `api` client, couriers go to `/courier`.
+- **Telegram bot** (automation/) with daily report, low-stock alerts and a button menu, plus a CI/CD workflow
+  (.github/workflows/ci-cd.yml). This is for a course assignment: automation project, Docker on an Ubuntu VM,
+  Telegram output, architecture diagram (docs/architecture-automation.png).
+
+## Step 2: security and validation. Plan approved; doing it in parts 2a-2f, one commit per part. No schema changes.
+Findings from reading the code (file: issue):
+1. DONE (2a): `backend/scripts/update_admin.py` deleted; `create_admin.py` covers it. The password stays in GitHub history:
+   the user was told to treat it as exposed. The old `Admin Manager` account may still have it; check it was reset or deactivated.
+2. DONE (2b): SHA-256 fallback removed from `auth.py`; seed uses bcrypt; `scripts/rehash_seed_users.py` (data only,
+   `--dry-run`) converted the courier in the Docker DB. Tests: `tests/test_password_hashing.py`.
+3. `backend/app/core/config.py`: default `SECRET_KEY`. Refuse to start with the default unless an explicit dev flag is set.
+4. `backend/app/api/deps.py`: an invalid token returns 403. Use 401 with `WWW-Authenticate: Bearer`. The frontend
+   interceptor only handles 401, so expired tokens currently do not log the user out.
+5. `backend/app/api/v1/products.py`: the GET list has no auth. Require login (confirm no public client first).
+6. `backend/app/api/v1/customers.py`: any logged-in user, including couriers, can create customers. Restrict to admin/employee.
+7. `backend/app/services/order_service.py` and `schemas.py`: validate that the customer and source location exist
+   (404, not 500) and require at least one item (`OrderCreate.items` min length 1). Note the service flushes the order
+   before validating products, so check the order of operations.
+8. Add `POST /orders/{id}/cancel` (admin, employee) using the existing `OrderService.cancel_order`. Guard its missing
+   inventory case (it dereferences `None`).
+9. `backend/app/api/v1/inventory.py` `/adjust`: reject `quantity_delta == 0`. The `reason` is prefixed with
+   `manual_adjustment: ` and `StockMovement.reason` is String(50), so long reasons fail at the DB. A negative result
+   violates a CHECK constraint and returns 500. Check `services/inventory_service.py` and reuse it.
+10. Add tests for each change.
+
+**Deliberately deferred to Step 3:** restricting `GET /orders` for couriers. The current courier page depends on it,
+and the real fix needs courier assignment (a schema change that needs approval).
+
+## Later steps
+- Step 3 (schema, needs approval): customer to courier assignment with history, orders inherit the courier,
+  couriers see only their own orders. See roadmap Phase B and the 7 open questions in `docs/DEVELOPMENT_ROADMAP.md` section 1.
+- Step 4: delivery lifecycle (picked_up, in_transit, delivered/failed) and stock return on failure.
+- Step 5: production readiness: HTTPS (Caddy), database backups, pinned dependencies, backend tests in CI, logging.
+
+## Git state to check first
+Run `git status` and `git log --oneline -5`. Step 1 and the login fix should be committed before Step 2 starts.
+The folders `step1-patch/` and `login-fix/` must not be in the repo.
