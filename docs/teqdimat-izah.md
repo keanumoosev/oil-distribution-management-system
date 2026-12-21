@@ -63,12 +63,7 @@ Telegram bot (hesabat, xəbərdarlıq, düymələr). Hamısı bir Ubuntu maşın
 15. **Niyə avtomatik deploy yoxdur?** GitHub-dan SSH ilə şəxsi noutbuka qoşulmaq mümkün olmadı (GitHub ona çata bilmir). O hissəni sildik, əl ilə `git pull` edirik.
 16. **Demo hesablar (admin@company.az və s.) təhlükəli deyilmi?** İlk kodda sabit şifrələr var idi. İndi seed skripti təsadüfi şifrə yaradır və `deactivate_users.py` demo hesabları söndürür; açıq internetə çıxmazdan əvvəl bunu edirik.
 
-## 5. Dürüst qeydlər (müəllim soruşsa)
-- **Bir maşın.** Tapşırıq mətnində birinci variant üçün iki Ubuntu VM tələb olunur (biri tətbiq, biri baza). Biz təqdimatda **bir** maşınla
-  göstəririk. Bunu açıq deyin. Repoda iki maşınlı quruluş da hazırdır (`deploy/vm1`, `deploy/vm2`, `docs/DEPLOYMENT.md`):
-  baza ayrı maşında, yalnız tətbiq maşınından qoşulmaq olar. İstəsək ona keçmək mümkündür.
-- **Tamamlanmamış hissələr.** Kuryer üçün bəzi ekranlar və çatdırılma statusları (yolda, uğursuz) hələ yoxdur. Bunu gizlətməyin.
-- **Kim nə edib.** README-dəki "Team" cədvəlini doldurun: hər kəs real işini yazsın.
+
 
 ## 6. Təqdimat günü yoxlama siyahısı
 - [ ] Maşın şarjdadır, yuxu rejimi və ekran söndürmə qapalıdır.
