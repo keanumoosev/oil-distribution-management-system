@@ -14,7 +14,7 @@ Oil is delivered by couriers. Each courier has their own customers, takes orders
 - **Orders:** draft → confirmed → dispatched (stock leaves the warehouse) → delivered; cancel before dispatch. Stock is reserved and checked, never negative.
 - **Couriers:** every customer belongs to one courier, who only sees their own customers and orders. A busy courier can hand an order to another courier, who accepts or declines it.
 - **Audit trail:** every action on an order is logged (who, when, note). The admin can move orders and customers between couriers.
-- **Telegram bot:** 09:00 daily report, hourly low-stock alerts (no repeats), menu buttons, only allowed chats get answers.
+- **Telegram bot:** 09:00 daily report, hourly low-stock alerts (no repeats), menu buttons, and order handling by buttons (create, confirm, dispatch, load check, cancel, history) through the backend API. Only allowed chats get answers.
 
 ## Built with
 | Part | Technology |
