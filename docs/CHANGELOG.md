@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-21 - Frontend redesign (design only, no API, route, auth or schema changes)
+
+### Added
+- Shared UI kit in `frontend/src/components/`: `Button`, `Input` (Input / Select / Textarea / FilterSelect with linked labels), `Card`, `Badge`, `Table`, `Modal` (Esc, focus trap, bottom sheet on phones), `States` (page header, loading, empty, error), `Feedback` (toasts and a confirm dialog), plus `hooks/useAsync.ts`.
+- Order status badges with a distinct colour and icon each: draft, confirmed, dispatched, delivered, cancelled.
+- Responsive sidebar with a mobile drawer and a skip link; new login page (show/hide password); dashboard stat cards (stock lines, low stock, open orders, out for delivery) and a low-stock list.
+- Search on customers and inventory, location filter on inventory, courier-app bottom tab bar with large touch targets.
+- "Adjust Stock" now opens a form and calls the existing `/inventory/adjust` endpoint (the button used to do nothing).
+
+### Changed
+- Every page shows loading, empty and error states; `window.confirm`, `alert` and `prompt` are replaced by dialogs and toasts.
+- Tables become card lists on phones.
+
+### Not done
+- The brief mentions a Products page (add / edit / remove). The backend has no product edit or delete endpoint, so it needs an API change first.
+
 ## 2026-12-21 - Course requirements: CRUD, bot access control, two-VM deployment
 
 ### Added
