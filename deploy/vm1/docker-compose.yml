@@ -1,4 +1,4 @@
-# VM1 = application server: frontend (nginx) + backend (FastAPI) + Cloudflare tunnel.
+# VM1 = application server: frontend (nginx) + backend (FastAPI) + Telegram bot + Cloudflare tunnel.
 # The database is NOT here: it runs on VM2 (see ../vm2).
 # Code comes from Git: run "git pull", then "docker compose up -d --build" in this folder.
 services:
@@ -31,6 +31,29 @@ services:
     depends_on:
       - backend
 
+  # Telegram bot (course variant 2). It sends the daily report and low-stock alerts, and handles orders by buttons.
+  # It reads stock from the same database as the backend (VM2) and changes orders only through the backend API.
+  # It answers only the chats listed in TELEGRAM_CHAT_IDS. restart: always brings it back after a crash or a reboot.
+  telegram_bot:
+    build: ../../automation
+    container_name: logistics_telegram_bot
+    restart: always
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:?set TELEGRAM_BOT_TOKEN in .env}
+      TELEGRAM_CHAT_IDS: ${TELEGRAM_CHAT_IDS:?set TELEGRAM_CHAT_IDS in .env}
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${VM2_DB_HOST}:5432/${POSTGRES_DB}
+      BACKEND_URL: http://backend:8000/api/v1
+      BOT_API_EMAIL: ${BOT_API_EMAIL:-}
+      BOT_API_PASSWORD: ${BOT_API_PASSWORD:-}
+      LOW_STOCK_THRESHOLD: ${LOW_STOCK_THRESHOLD:-20}
+      DAILY_REPORT_TIME: ${DAILY_REPORT_TIME:-09:00}
+      TZ: ${TZ:-Asia/Baku}
+    volumes:
+      - bot_state:/data
+    depends_on:
+      backend:
+        condition: service_healthy
+
   # Cloudflare Tunnel: opens an OUTBOUND connection to Cloudflare, so no inbound port is needed on the VM.
   # Cloudflare terminates HTTPS and sends the traffic through the tunnel to http://frontend:80.
   cloudflared:
@@ -42,3 +65,6 @@ services:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
     depends_on:
       - frontend
+
+volumes:
+  bot_state:

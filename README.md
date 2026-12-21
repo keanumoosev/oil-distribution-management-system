@@ -49,16 +49,16 @@ cd automation && TELEGRAM_BOT_TOKEN=test pytest -q
 ```
 
 ## Deployment on two VMs with Cloudflare
-See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (step by step, DNS records explained) and the diagram **[docs/architecture-web.png](docs/architecture-web.png)**. The bot diagram is **[docs/architecture-automation.png](docs/architecture-automation.png)**.
+See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (step by step, DNS records explained) and the full diagram of the whole system (web + bot + Cloudflare + Tailscale + GitHub): **[docs/architecture.png](docs/architecture.png)** (source `docs/architecture.svg`). Older single-part diagrams: [web](docs/architecture-web.png), [bot](docs/architecture-automation.png).
 
 | Folder | What |
 |---|---|
 | `backend/` | FastAPI app, models, migrations, scripts, tests |
 | `frontend/` | React app, Dockerfile, nginx config |
 | `automation/` | Telegram bot, Dockerfile, tests |
-| `deploy/vm1/` | Compose file for the app VM (frontend, backend, Cloudflare tunnel) |
+| `deploy/vm1/` | Compose file for the app VM (frontend, backend, Telegram bot, Cloudflare tunnel) |
 | `deploy/vm2/` | Compose file for the database VM, backup script |
-| `docs/` | Architecture, business rules, API, database schema, changelog |
+| `docs/` | Architecture, business rules, API, database schema, changelog, deployment guide, `presentation.pptx` (slides) |
 | `docker-compose.yml` | Everything on one machine (development) |
 
 ## Security rules we follow

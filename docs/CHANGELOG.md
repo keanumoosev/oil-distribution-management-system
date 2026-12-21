@@ -1,5 +1,47 @@
 # Changelog
 
+## 2026-12-21 - No fixed demo passwords, deactivate accounts, login rejects inactive users
+
+### Why
+The seed script, the test setup and the database setup script contained fixed passwords (`admin123`, `courier123`) for well-known
+e-mails. On a public site that is an open door.
+
+### Changed (no schema change)
+- `seed_synthetic_data.py`: passwords come from `SEED_ADMIN_PASSWORD` / `SEED_COURIER_PASSWORD`, otherwise random and printed once.
+  Tests still expect `admin123`, so seed the TEST database with those variables (recipe in CLAUDE.md).
+- `setup_docker_db.py`: admin e-mail and password from `ADMIN_EMAIL` / `ADMIN_PASSWORD`; no password in the code.
+- `scripts/deactivate_users.py` (new, `--dry-run`): switch accounts off; the demo accounts by default; refuses to remove the last active admin.
+- `POST /auth/login` now answers 401 for a deactivated account too (before, it still handed out a token that every other call refused).
+- `docs/DEPLOYMENT.md`: "Before the site goes public" checklist.
+- Tests: `tests/test_deactivate_users.py` (4); 80 backend tests in total.
+- `docs/presentation.pptx`: 11 slides for the presentation (problem, what we built, architecture, containers, Cloudflare and DNS, security, Git to production, live demo, problems solved), with speaker notes.
+- `docs/architecture.svg` / `.png`: one diagram of the whole system (user, DNS, Cloudflare tunnel, VM1 containers and ports, Tailscale, VM2, Telegram, GitHub).
+
+## 2026-12-21 - Telegram bot added to the VM1 compose file
+
+### Why
+`deploy/vm1/docker-compose.yml` ran only the site and the tunnel, so after a VM1 reboot the bot (course variant 2) would not come back.
+
+### Changed (deploy files and docs only)
+- `deploy/vm1/docker-compose.yml`: new `telegram_bot` service (built from `automation/`, `restart: always`, state volume, starts after the
+  backend is healthy). It reads stock from the VM2 database and changes orders only through the backend API.
+- `deploy/vm1/.env.example`: bot token, allowed chat ids, bot service account, report settings. A missing token or chat-id list stops
+  `docker compose up` with a clear message instead of starting a bot that answers nobody or crashes.
+- `docs/DEPLOYMENT.md` and `README.md`: bot in the diagram text, setup step (bot account via `create_admin.py --role employee`), reboot test, troubleshooting.
+
+## 2026-12-21 - Database VM reachable over Tailscale, protected by pg_hba.conf
+
+### Why
+The two VMs are our own laptops on different networks, so a shared LAN address cannot work. The old docs also relied on a `ufw` rule
+to restrict port 5432, but ports published by Docker bypass `ufw`, so that wall did not exist.
+
+### Changed (deploy files and docs only; no code or schema change)
+- `deploy/vm2/pg_hba.conf` (new): PostgreSQL accepts only VM1's Tailscale IP, with a password; everyone else is refused.
+- `deploy/vm2/docker-compose.yml`: mounts `pg_hba.conf`; the port is published on VM2's Tailscale IP only.
+- `deploy/vm1/.env.example`, `deploy/vm2/.env.example`: the database host and bind address are Tailscale IPs.
+- `docs/DEPLOYMENT.md`: Tailscale setup, corrected protection explanation, optional `DOCKER-USER` iptables rule, reboot and troubleshooting notes.
+- Checked with a throwaway Postgres: the allowed address connects, a wrong password fails, any other address gets `no pg_hba.conf entry`.
+
 ## 2026-12-21 - Order details everywhere
 
 ### Added

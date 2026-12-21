@@ -1,6 +1,8 @@
 # VM2 = database server: PostgreSQL only. It must NOT be open to the internet: only VM1 may connect.
-# Two layers: (1) published on VM2's private IP only, (2) the VM firewall allows port 5432 from VM1's IP only
-# (see docs/DEPLOYMENT.md).
+# Two layers, both inside the database setup (ufw does NOT filter ports published by Docker):
+#   (1) the port is published on VM2's Tailscale IP only (VM2_PRIVATE_IP), so it is not on Wi-Fi or the internet;
+#   (2) pg_hba.conf lets only VM1's Tailscale IP connect. Everyone else is refused by PostgreSQL itself.
+# See docs/DEPLOYMENT.md.
 services:
   db:
     image: postgres:15
@@ -12,8 +14,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "${VM2_PRIVATE_IP}:5432:5432"
+    command: ["postgres", "-c", "hba_file=/etc/postgresql/pg_hba.conf"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
