@@ -1,24 +1,27 @@
 import { Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LogOut, Package } from 'lucide-react';
+import { LogOut, Droplets } from 'lucide-react';
 
 const CourierLayout = () => {
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col">
-      <header className="bg-blue-600 text-white shadow-md p-4 flex justify-between items-center">
-        <div className="flex items-center">
-          <Package className="mr-2 h-6 w-6" />
-          <h1 className="text-lg font-bold">Driver App</h1>
+    <div className="flex min-h-dvh flex-col bg-gray-100">
+      <header className="sticky top-0 z-20 flex items-center justify-between bg-blue-700 px-4 py-3 text-white shadow-md">
+        <div className="flex min-w-0 items-center gap-2">
+          <Droplets className="h-6 w-6 shrink-0" aria-hidden />
+          <div className="min-w-0">
+            <h1 className="text-base font-bold leading-tight">Driver App</h1>
+            {user && <p className="truncate text-xs text-blue-100">{user.full_name}</p>}
+          </div>
         </div>
-        <button onClick={logout} className="p-2 bg-blue-700 rounded-full hover:bg-blue-800">
-          <LogOut className="h-5 w-5" />
+        <button onClick={logout} aria-label="Sign out"
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-800 hover:bg-blue-900 focus-visible:outline-2 focus-visible:outline-white">
+          <LogOut className="h-5 w-5" aria-hidden />
         </button>
       </header>
-      <main className="flex-1 w-full max-w-md mx-auto p-4">
-        <Outlet />
-      </main>
+      {/* extra bottom padding so content is never hidden behind the fixed tab bar */}
+      <main className="mx-auto w-full max-w-md flex-1 p-4 pb-28"><Outlet /></main>
     </div>
   );
 };
