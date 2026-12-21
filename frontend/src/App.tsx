@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { FeedbackProvider } from './components/Feedback';
 import Login from './pages/Login';
 import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
@@ -13,15 +14,16 @@ import CourierApp from './pages/CourierApp';
 
 const ProtectedRoute = ({ children, allowedRoles }: { children: React.ReactNode, allowedRoles?: string[] }) => {
   const { user, isLoading } = useAuth();
-  if (isLoading) return <div className="flex h-screen items-center justify-center">Loading...</div>;
+  if (isLoading) return <div role="status" className="flex min-h-dvh items-center justify-center text-gray-600">Loading...</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (allowedRoles && !allowedRoles.includes(user.role)) return <div className="flex h-screen items-center justify-center text-red-500">Unauthorized</div>;
+  if (allowedRoles && !allowedRoles.includes(user.role)) return <div role="alert" className="flex min-h-dvh items-center justify-center font-medium text-red-700">Unauthorized</div>;
   return <>{children}</>;
 };
 
 function App() {
   return (
     <AuthProvider>
+      <FeedbackProvider>
       <Router>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -41,6 +43,7 @@ function App() {
           </Route>
         </Routes>
       </Router>
+      </FeedbackProvider>
     </AuthProvider>
   );
 }
