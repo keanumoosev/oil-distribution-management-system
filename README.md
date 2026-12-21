@@ -71,7 +71,8 @@ See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (step by step, DNS records expl
 ## Team
 | Name | What they did |
 |---|---|
-| _Name 1_ | _fill in_ |
-| _Name 2_ | _fill in_ |
+| _Kenan Musayev_ | _Backend_ |
+| _Ferid Huseynov Novruz_ | _Database_ |
+| _Mehemmed Kazimli_ | _Frontend_ |
 
 Everyone should be able to explain every part of the project: ask about any folder above.
