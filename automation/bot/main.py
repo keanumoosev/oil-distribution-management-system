@@ -11,9 +11,10 @@ from datetime import datetime
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
 from telegram.ext import (Application, CallbackQueryHandler, CommandHandler,
-                          ContextTypes)
+                          ContextTypes, MessageHandler, filters)
 
-from . import db, reports, state
+from . import db, orders, reports, state
+from .api import Backend
 from .config import Settings
 
 logging.basicConfig(format="%(asctime)s %(levelname)s %(name)s: %(message)s", level=logging.INFO)
@@ -21,14 +22,23 @@ log = logging.getLogger("oil-bot")
 
 S = Settings()
 ENGINE = db.make_engine(S.database_url)
+BACKEND = Backend(S.backend_url, S.api_email, S.api_password)
 
-MENU = InlineKeyboardMarkup([
-    [InlineKeyboardButton("📦 Anbar qalığı", callback_data="stock"),
-     InlineKeyboardButton("⚠️ Az qalanlar", callback_data="low")],
-    [InlineKeyboardButton("🧾 Bugünkü sifarişlər", callback_data="orders"),
-     InlineKeyboardButton("🚚 Çatdırılmalar", callback_data="deliveries")],
-    [InlineKeyboardButton("📊 Tam hesabat", callback_data="daily")],
-])
+def build_menu(order_actions_enabled: bool) -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton("📦 Anbar qalığı", callback_data="stock"),
+         InlineKeyboardButton("⚠️ Az qalanlar", callback_data="low")],
+        [InlineKeyboardButton("🧾 Bugünkü sifarişlər", callback_data="orders"),
+         InlineKeyboardButton("🚚 Çatdırılmalar", callback_data="deliveries")],
+        [InlineKeyboardButton("📊 Tam hesabat", callback_data="daily")],
+    ]
+    if order_actions_enabled:  # write actions need the bot's backend service account
+        rows.insert(0, [InlineKeyboardButton("➕ Yeni sifariş", callback_data="nw"),
+                        InlineKeyboardButton("📋 Açıq sifarişlər", callback_data="ol")])
+    return InlineKeyboardMarkup(rows)
+
+
+MENU = build_menu(BACKEND.enabled)
 BACK = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Menyu", callback_data="menu"),
                               InlineKeyboardButton("🔄 Yenilə", callback_data="__refresh__")]])
 
@@ -125,8 +135,20 @@ async def alert_job(ctx: ContextTypes.DEFAULT_TYPE):
 
 def main():
     app = Application.builder().token(S.bot_token).build()
+    app.bot_data.update(backend=BACKEND, allowed_ids=S.allowed_chat_ids, menu=MENU)
     app.add_handler(CommandHandler(["start", "menu"], start))
-    app.add_handler(CallbackQueryHandler(on_button))
+    # Interactive order handling (create / list / confirm / dispatch / load checked / cancel)
+    for pattern, handler in [
+        (r"^nw$", orders.new_order), (r"^ncp:\d+$", orders.customer_page), (r"^nc:\d+$", orders.pick_customer),
+        (r"^nl:\d+$", orders.pick_location), (r"^nsp:\d+$", orders.product_page), (r"^ns:\d+$", orders.pick_product),
+        (r"^nq:\d+$", orders.quick_qty), (r"^na$", orders.add_another), (r"^nr$", orders.review),
+        (r"^ny$", orders.create), (r"^nx$", orders.abort),
+        (r"^(ol|olp:\d+)$", orders.order_list), (r"^ov:[0-9a-f-]{36}$", orders.order_view),
+        (r"^oa:[a-z]{2}:[0-9a-f-]{36}$", orders.order_action),
+    ]:
+        app.add_handler(CallbackQueryHandler(handler, pattern=pattern))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, orders.typed_qty))
+    app.add_handler(CallbackQueryHandler(on_button, pattern=r"^(menu|stock|low|orders|deliveries|daily|__refresh__)$"))
     app.add_error_handler(on_error)
     if not S.allowed_chat_ids:
         log.warning("TELEGRAM_CHAT_IDS is empty: the bot will answer nobody and send nothing.")

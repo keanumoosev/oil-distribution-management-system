@@ -39,3 +39,9 @@ class Settings:
     state_file: str = field(
         default_factory=lambda: os.environ.get("STATE_FILE", "/data/state.json")
     )
+    # Order actions go through the backend API with the bot's own service account (role: employee).
+    backend_url: str = field(
+        default_factory=lambda: os.environ.get("BACKEND_URL", "http://backend:8000/api/v1")
+    )
+    api_email: str = field(default_factory=lambda: os.environ.get("BOT_API_EMAIL", ""))
+    api_password: str = field(default_factory=lambda: os.environ.get("BOT_API_PASSWORD", ""))

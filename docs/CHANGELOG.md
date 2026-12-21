@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-12-21 - Telegram bot: interactive orders
+
+### Added
+- New order wizard in the bot: customer, warehouse, product, quantity (quick buttons or a typed number), review, create. Open-orders list with Confirm, Dispatch (asks first), Load checked, Cancel (asks first) and History.
+- `automation/bot/api.py`: the bot talks to the backend API with its own service account (role `employee`, `BOT_API_EMAIL` / `BOT_API_PASSWORD`), so stock rules and the audit log apply. The bot cannot mark deliveries (courier or admin only). Orders are cancelled, not deleted.
+- `backend/scripts/create_admin.py --role employee` creates the bot account.
+- 17 new bot tests (24 in total) and a manual end-to-end check `automation/tests/live_flow_check.py`.
+
+### Notes
+- "Load checked" is only offered after dispatch, as the backend requires.
+- Without `BOT_API_EMAIL` / `BOT_API_PASSWORD` the bot stays read-only and the order buttons are hidden.
+
 ## 2026-12-21 - Frontend redesign (design only, no API, route, auth or schema changes)
 
 ### Added
