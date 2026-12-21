@@ -1,8 +1,12 @@
 # Changelog
 
+## 2026-12-21 - Request log
+
+- `backend/app/core/request_log.py`: one log line per API call (method, path, status, time, user id from a valid token, IP). Query string, bodies and tokens are never logged; `/health` is skipped. See it with `docker compose logs backend`. No schema change.
+
 ## 2026-12-21 - Azerbaijani presentation for one machine
 
-- `docs/teqdimat-az.pptx`: simpler 11-slide deck in Azerbaijani for a single Ubuntu machine, with long speaker notes written to be said aloud.
+- `docs/teqdimat-az.pptx`: 17-slide deck in Azerbaijani (adds Frontend, Backend, PostgreSQL, Docker, Dockerfile, order flow and logs slides) for a single Ubuntu machine, with long speaker notes written to be said aloud.
 - `docs/teqdimat-izah.md`: speaker guide (who says what, plain-language glossary, 16 likely questions with answers, honest notes, day-of checklist).
 - `docs/architecture-one-vm-az.svg` / `.png`: Azerbaijani diagram of the one-machine setup (user, Cloudflare tunnel, containers and ports, Telegram, GitHub).
 

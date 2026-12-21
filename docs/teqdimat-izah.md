@@ -11,11 +11,13 @@ Telegram bot (hesabat, xəbərdarlıq, düymələr). Hamısı bir Ubuntu maşın
 | Slayd | Mövzu | Kim |
 |---|---|---|
 | 1-3 | Giriş, problem, nə düzəltdik | 1-ci natiq |
-| 4-5 | Arxitektura, konteynerlər | 2-ci natiq |
-| 6-7 | İnternetə çıxış (DNS), təhlükəsizlik | 1-ci natiq |
-| 8 | Koddan sayta | 2-ci natiq |
-| 9 | Canlı nümayiş | Hər ikisi (biri göstərir, biri izah edir) |
-| 10-11 | Çətinliklər, suallar | Hər ikisi |
+| 4 | Arxitektura | 1-ci natiq |
+| 5-7 | Frontend, Backend, PostgreSQL | 2-ci natiq |
+| 8-10 | Docker, Dockerfile, konteynerlər | 1-ci natiq |
+| 11-12 | İnternetə çıxış (DNS), təhlükəsizlik | 2-ci natiq |
+| 13-14 | Koddan sayta, sifariş axını və loglar | 1-ci natiq |
+| 15 | Canlı nümayiş | Hər ikisi (biri göstərir, biri izah edir) |
+| 16-17 | Çətinliklər, suallar | Hər ikisi |
 
 ## 3. Terminlər (sadə dillə)
 | Termin | Sadə izah |
