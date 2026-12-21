@@ -58,7 +58,7 @@ See **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)** (step by step, DNS records expl
 | `automation/` | Telegram bot, Dockerfile, tests |
 | `deploy/vm1/` | Compose file for the app VM (frontend, backend, Telegram bot, Cloudflare tunnel) |
 | `deploy/vm2/` | Compose file for the database VM, backup script |
-| `docs/` | Architecture, business rules, API, database schema, changelog, deployment guide, `presentation.pptx` (slides) |
+| `docs/` | Architecture, business rules, API, database schema, changelog, deployment guide, `presentation.pptx` (slides, English, two machines), `teqdimat-az.pptx` (slides, Azerbaijani, one machine), `teqdimat-izah.md` (speaker guide) |
 | `docker-compose.yml` | Everything on one machine (development) |
 
 ## Security rules we follow

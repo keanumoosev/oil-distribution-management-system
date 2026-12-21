@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-21 - Azerbaijani presentation for one machine
+
+- `docs/teqdimat-az.pptx`: simpler 11-slide deck in Azerbaijani for a single Ubuntu machine, with long speaker notes written to be said aloud.
+- `docs/teqdimat-izah.md`: speaker guide (who says what, plain-language glossary, 16 likely questions with answers, honest notes, day-of checklist).
+- `docs/architecture-one-vm-az.svg` / `.png`: Azerbaijani diagram of the one-machine setup (user, Cloudflare tunnel, containers and ports, Telegram, GitHub).
+
 ## 2026-12-21 - No fixed demo passwords, deactivate accounts, login rejects inactive users
 
 ### Why
