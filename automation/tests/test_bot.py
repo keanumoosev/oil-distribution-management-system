@@ -79,3 +79,11 @@ def test_state_only_new_alerts(tmp_path):
     p = str(tmp_path / "s.json")
     state.save(p, keys)
     assert state.load(p) == {"A@L", "B@L"}
+
+
+def test_access_control_denies_strangers_and_empty_list():
+    os.environ.setdefault("TELEGRAM_BOT_TOKEN", "test")
+    from bot.main import is_allowed
+    assert is_allowed(1, {1, 2}) is True
+    assert is_allowed(3, {1, 2}) is False
+    assert is_allowed(1, set()) is False  # empty list = nobody, not everybody

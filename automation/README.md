@@ -8,7 +8,8 @@ gec görürdü. **Həll:** bot bazanı özü yoxlayır və Telegram-a yazır.
 | 📊 Günlük hesabat | Hər gün 09:00 (Asia/Baku) avtomatik gəlir |
 | 🚨 Az qalıq xəbərdarlığı | Hər 60 dəq. yoxlayır, **yalnız yeni** az qalanlar üçün yazır (spam yoxdur) |
 | 🔘 Düyməli menyu | `/start` → 📦 Anbar, ⚠️ Az qalanlar, 🧾 Sifarişlər, 🚚 Çatdırılmalar, 📊 Tam hesabat, 🔄 Yenilə |
-| 🔒 Giriş nəzarəti | Yalnız `TELEGRAM_CHAT_IDS`-dəki istifadəçilər |
+| 🔒 Giriş nəzarəti | Yalnız `TELEGRAM_CHAT_IDS`-dəki istifadəçilər; yadlara cavab verilmir |
+| 🛡 Dayanıqlıq | Xəta olsa bot dayanmır (xəta idarəçisi + `restart: unless-stopped`) |
 
 ## Quraşdırma (Ubuntu VM)
 ```bash
@@ -26,8 +27,7 @@ cp automation/.env.example automation/.env && nano automation/.env
 docker compose up -d --build
 docker compose logs -f telegram_bot
 ```
-**Chat ID tapmaq:** `TELEGRAM_CHAT_IDS`-i boş qoyub botu işə salın, `/start` yazın — bot ID-nizi göstərəcək;
-onu `.env`-ə yazıb `docker compose up -d telegram_bot` edin.
+**Chat ID tapmaq:** bot yad adamlara cavab vermir (təhlükəsizlik). Botu işə salıb ona `/start` yazın, sonra `docker compose logs telegram_bot | grep Unauthorized` əmri `chat_id=...` göstərəcək. Həmin ID-ni `TELEGRAM_CHAT_IDS`-ə yazıb `docker compose up -d telegram_bot` edin. `TELEGRAM_CHAT_IDS` boşdursa bot **heç kimə** cavab vermir və heç nə göndərmir.
 
 ## CI/CD (GitHub Actions)
 `push → main`: **test** (pytest) → **build & push** (GHCR) → **deploy** (SSH ilə VM-də `docker compose pull && up -d`).

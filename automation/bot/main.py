@@ -33,8 +33,13 @@ BACK = InlineKeyboardMarkup([[InlineKeyboardButton("⬅️ Menyu", callback_data
                               InlineKeyboardButton("🔄 Yenilə", callback_data="__refresh__")]])
 
 
+def is_allowed(chat_id: int, allowed_ids: set[int]) -> bool:
+    """Only listed chats may use the bot. An empty list means nobody (never "everybody")."""
+    return chat_id in allowed_ids
+
+
 def allowed(chat_id: int) -> bool:
-    return not S.allowed_chat_ids or chat_id in S.allowed_chat_ids
+    return is_allowed(chat_id, S.allowed_chat_ids)
 
 
 def build(kind: str) -> str:
@@ -56,7 +61,8 @@ def build(kind: str) -> str:
 
 async def start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not allowed(update.effective_chat.id):
-        await update.message.reply_text(f"⛔ İcazə yoxdur. Chat ID: {update.effective_chat.id}")
+        # Silent for strangers. The owner reads the ID from `docker compose logs` and adds it to TELEGRAM_CHAT_IDS.
+        log.warning("Unauthorized /start from chat_id=%s (ignored)", update.effective_chat.id)
         return
     await update.message.reply_text("🛢 <b>Engine Oil Logistics</b>\nNə görmək istəyirsiniz?",
                                     reply_markup=MENU, parse_mode=ParseMode.HTML)
@@ -85,15 +91,28 @@ async def on_button(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await q.edit_message_text(text[:4000], reply_markup=BACK, parse_mode=ParseMode.HTML)
 
 
+async def on_error(update: object, ctx: ContextTypes.DEFAULT_TYPE):
+    """Last line of defence: log the error and keep the bot running."""
+    log.error("Unhandled error", exc_info=ctx.error)
+
+
 async def daily_job(ctx: ContextTypes.DEFAULT_TYPE):
-    text = build("daily")
+    try:
+        text = build("daily")
+    except Exception:
+        log.exception("Daily report failed (will try again tomorrow)")
+        return
     for chat_id in S.allowed_chat_ids:
         await ctx.bot.send_message(chat_id, text[:4000], parse_mode=ParseMode.HTML, reply_markup=MENU)
     log.info("Günlük hesabat göndərildi")
 
 
 async def alert_job(ctx: ContextTypes.DEFAULT_TYPE):
-    rows = db.low_stock(ENGINE, S.low_stock_threshold)
+    try:
+        rows = db.low_stock(ENGINE, S.low_stock_threshold)
+    except Exception:
+        log.exception("Low-stock check failed (will retry at the next interval)")
+        return
     fresh, keys = state.new_alerts(rows, state.load(S.state_file))
     state.save(S.state_file, keys)
     if not fresh:
@@ -108,6 +127,9 @@ def main():
     app = Application.builder().token(S.bot_token).build()
     app.add_handler(CommandHandler(["start", "menu"], start))
     app.add_handler(CallbackQueryHandler(on_button))
+    app.add_error_handler(on_error)
+    if not S.allowed_chat_ids:
+        log.warning("TELEGRAM_CHAT_IDS is empty: the bot will answer nobody and send nothing.")
     app.job_queue.run_daily(daily_job, time=S.daily_report_time.replace(tzinfo=S.timezone), name="daily")
     app.job_queue.run_repeating(alert_job, interval=S.alert_interval_minutes * 60, first=15, name="alerts")
     log.info("Bot işə düşdü (hesabat %s, yoxlama hər %d dəq.)", S.daily_report_time, S.alert_interval_minutes)
