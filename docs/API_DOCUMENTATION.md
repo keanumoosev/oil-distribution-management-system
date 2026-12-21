@@ -99,6 +99,12 @@ Staff see all customers; couriers see only their own. Unpaginated. Fields: `id, 
 ### `GET /customers/{id}/history`  ✅ (Step 3)
 `admin`, `employee`. Every assignment, oldest first: `id, customer_id, courier_id, assigned_by_id?, note?, assigned_at, ended_at?` (`ended_at` null = current).
 
+### `PUT /customers/{id}`  ✅ (course CRUD)
+Partial update of `name`, `phone`, `address`, `latitude`, `longitude` (send only what changes; values are trimmed; blank values and an empty body give `422`). Staff may edit any customer; a courier only their own (anyone else's answers `404`).
+
+### `DELETE /customers/{id}`  ✅ (course CRUD)
+Admin, or the owning courier. Returns `204`. A customer who has any orders is **kept**: `409 Customer has N order(s) and cannot be deleted`. Employees get `403`. The customer's courier-history rows are removed with the customer.
+
 ### `POST /customers`  ✅
 Any logged-in user. Couriers: the customer becomes theirs (`courier_id` may be omitted; another courier's id gives `403`). `admin`/`employee`: `courier_id` is required (`422` if missing, `400` if not an active courier). A history row is written. Body: `name, phone, address, latitude?, longitude?`. Returns `200` with the created customer (not 201). No duplicate check, no coordinate range check.
 
@@ -180,7 +186,7 @@ Any logged-in user. Active couriers only: `[{ "id", "full_name" }]` (for choosin
 | Capability | Note |
 |------------|------|
 | Get one order (`GET /orders/{id}`) | not present |
-| Update or delete orders, customers, products, locations | not present |
+| Update or delete orders, products, locations (customers: done) | not present |
 | Delivery status updates (picked up, failed, returned) | not present (Step 4) |
 | Frontend screens for Step 3 (courier order entry, handovers, admin history views) | not present (API only) |
 | User management: create, edit, deactivate users, change password | not present (a `UserCreate` schema exists but is unused) |

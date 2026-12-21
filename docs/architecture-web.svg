@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 640" font-family="Arial, sans-serif" font-size="13">
+<defs>
+  <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#334155"/></marker>
+  <marker id="g" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+</defs>
+<rect width="1120" height="640" fill="#f8fafc"/>
+<text x="560" y="30" text-anchor="middle" font-size="18" font-weight="bold" fill="#0f172a">Engine Oil Logistics: web architecture (2 Ubuntu VMs + Cloudflare)</text>
+
+<!-- User -->
+<rect x="20" y="250" width="130" height="80" rx="10" fill="#fef3c7" stroke="#d97706"/>
+<text x="85" y="285" text-anchor="middle" font-weight="bold">User</text>
+<text x="85" y="305" text-anchor="middle">Browser</text>
+<text x="85" y="321" text-anchor="middle" font-size="11">app.your-domain</text>
+
+<!-- Cloudflare -->
+<rect x="210" y="190" width="200" height="200" rx="10" fill="#ffedd5" stroke="#ea580c"/>
+<text x="310" y="215" text-anchor="middle" font-weight="bold">Cloudflare</text>
+<text x="310" y="242" text-anchor="middle">1. DNS answers the name</text>
+<text x="310" y="262" text-anchor="middle" font-size="10">CNAME app → tunnel (cfargotunnel.com)</text>
+<text x="310" y="290" text-anchor="middle">2. HTTPS certificate (TLS)</text>
+<text x="310" y="318" text-anchor="middle">3. Proxy hides the real IP</text>
+<text x="310" y="346" text-anchor="middle">4. Tunnel edge</text>
+<text x="310" y="372" text-anchor="middle" font-size="11">no inbound port on VM1</text>
+
+<line x1="150" y1="290" x2="208" y2="290" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+<text x="180" y="278" text-anchor="middle" font-size="11">HTTPS</text>
+<text x="180" y="310" text-anchor="middle" font-size="11">:443</text>
+
+<!-- VM1 -->
+<rect x="470" y="70" width="340" height="470" rx="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+<text x="640" y="95" text-anchor="middle" font-weight="bold">VM1: Ubuntu, application server</text>
+<text x="640" y="113" text-anchor="middle" font-size="11">Docker Compose (deploy/vm1), restart: always</text>
+
+<rect x="495" y="135" width="290" height="70" rx="8" fill="#fff" stroke="#0284c7"/>
+<text x="640" y="162" text-anchor="middle" font-weight="bold">cloudflared</text>
+<text x="640" y="182" text-anchor="middle" font-size="11">tunnel client, token in .env</text>
+
+<rect x="495" y="255" width="290" height="90" rx="8" fill="#fff" stroke="#0284c7"/>
+<text x="640" y="282" text-anchor="middle" font-weight="bold">frontend: nginx :80</text>
+<text x="640" y="302" text-anchor="middle" font-size="11">serves the React app (Vite build)</text>
+<text x="640" y="320" text-anchor="middle" font-size="11">forwards /api/* to the backend</text>
+
+<rect x="495" y="395" width="290" height="90" rx="8" fill="#fff" stroke="#0284c7"/>
+<text x="640" y="422" text-anchor="middle" font-weight="bold">backend: FastAPI :8000</text>
+<text x="640" y="442" text-anchor="middle" font-size="11">login (JWT), orders, stock, couriers</text>
+<text x="640" y="460" text-anchor="middle" font-size="11">runs "alembic upgrade head" on start</text>
+
+<line x1="640" y1="205" x2="640" y2="253" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+<text x="650" y="234" font-size="11">http frontend:80</text>
+<line x1="640" y1="345" x2="640" y2="393" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+<text x="650" y="374" font-size="11">/api → backend:8000</text>
+
+<!-- Tunnel -->
+<line x1="495" y1="170" x2="412" y2="260" stroke="#ea580c" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<line x1="412" y1="260" x2="495" y2="170" stroke="#ea580c" stroke-width="0"/>
+<text x="418" y="128" font-size="11" fill="#c2410c">tunnel: opened by VM1</text>
+<text x="418" y="143" font-size="11" fill="#c2410c">(outbound connection)</text>
+
+<!-- VM2 -->
+<rect x="880" y="250" width="220" height="190" rx="12" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+<text x="990" y="275" text-anchor="middle" font-weight="bold">VM2: Ubuntu, database</text>
+<text x="990" y="293" text-anchor="middle" font-size="11">Docker Compose (deploy/vm2)</text>
+<rect x="900" y="312" width="180" height="62" rx="8" fill="#fff" stroke="#16a34a"/>
+<text x="990" y="338" text-anchor="middle" font-weight="bold">postgres:15 :5432</text>
+<text x="990" y="357" text-anchor="middle" font-size="11">volume postgres_data</text>
+<text x="990" y="400" text-anchor="middle" font-size="11">ufw: 5432 only from VM1's IP</text>
+<text x="990" y="418" text-anchor="middle" font-size="11">daily pg_dump backup (cron)</text>
+
+<path d="M785 440 L830 440 L830 343 L898 343" fill="none" stroke="#16a34a" stroke-width="2" marker-end="url(#g)"/>
+<text x="838" y="500" font-size="11" fill="#15803d">SQL over TCP :5432</text>
+<text x="838" y="515" font-size="11" fill="#15803d">(private network)</text>
+
+<!-- GitHub -->
+<rect x="210" y="470" width="200" height="90" rx="10" fill="#e2e8f0" stroke="#64748b"/>
+<text x="310" y="500" text-anchor="middle" font-weight="bold">GitHub repository</text>
+<text x="310" y="520" text-anchor="middle" font-size="11">code, Dockerfiles, compose files</text>
+<text x="310" y="538" text-anchor="middle" font-size="11">.env.example (never .env)</text>
+<line x1="412" y1="505" x2="468" y2="505" stroke="#334155" stroke-width="2" marker-end="url(#a)"/>
+<text x="415" y="560" font-size="11">git clone / git pull, then</text>
+<text x="415" y="575" font-size="11">docker compose up -d --build</text>
+
+<!-- Notes -->
+<rect x="20" y="585" width="1080" height="40" rx="8" fill="#fff" stroke="#cbd5e1"/>
+<text x="560" y="610" text-anchor="middle" font-size="12">The internet reaches only Cloudflare. VM1 has no open inbound port. The database accepts connections from VM1 only. After a reboot every container starts by itself.</text>
+</svg>

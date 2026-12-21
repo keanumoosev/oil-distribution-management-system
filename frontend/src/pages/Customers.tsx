@@ -14,6 +14,9 @@ const Customers = () => {
   const [form, setForm] = useState({ name: '', phone: '', address: '', courier_id: '' });
   const [formError, setFormError] = useState('');
   const [history, setHistory] = useState<{ customer: any; rows: any[] } | null>(null);
+  const [editing, setEditing] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState({ name: '', phone: '', address: '' });
+  const [editError, setEditError] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -56,6 +59,36 @@ const Customers = () => {
       await load();
     } catch (error: any) {
       alert(errorMessage(error, 'Failed to change the courier'));
+    }
+  };
+
+  const startEdit = (customer: any) => {
+    setEditing(customer);
+    setEditForm({ name: customer.name, phone: customer.phone, address: customer.address });
+    setEditError('');
+  };
+
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    try {
+      await api.put(`/customers/${editing.id}`, {
+        name: editForm.name.trim(), phone: editForm.phone.trim(), address: editForm.address.trim(),
+      });
+      setEditing(null);
+      await load();
+    } catch (error: any) {
+      setEditError(errorMessage(error, 'Failed to save the changes'));
+    }
+  };
+
+  const remove = async (customer: any) => {
+    if (!window.confirm(`Delete ${customer.name}? This cannot be undone.`)) return;
+    try {
+      await api.delete(`/customers/${customer.id}`);
+      await load();
+    } catch (error: any) {
+      alert(errorMessage(error, 'Failed to delete the customer'));
     }
   };
 
@@ -122,8 +155,10 @@ const Customers = () => {
                     </select>
                   ) : courierName(cust.courier_id)}
                 </td>
-                <td className="px-6 py-4 text-right">
+                <td className="space-x-3 px-6 py-4 text-right">
+                  <button onClick={() => startEdit(cust)} className="font-medium text-blue-600 hover:underline">Edit</button>
                   {canSeeHistory && <button onClick={() => showHistory(cust)} className="font-medium text-gray-500 hover:underline">History</button>}
+                  {isAdmin && <button onClick={() => remove(cust)} className="font-medium text-red-600 hover:underline">Delete</button>}
                 </td>
               </tr>
             ))}
@@ -133,6 +168,22 @@ const Customers = () => {
           </tbody>
         </table>
       </div>
+
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setEditing(null)}>
+          <form onSubmit={saveEdit} className="w-full max-w-md space-y-3 rounded-xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-lg font-bold text-gray-900">Edit customer</h3>
+              <button type="button" onClick={() => setEditing(null)} aria-label="Close"><X className="h-5 w-5 text-gray-500" /></button>
+            </div>
+            <input className={input} placeholder="Name" required value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+            <input className={input} placeholder="Phone" required value={editForm.phone} onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })} />
+            <input className={input} placeholder="Address" required value={editForm.address} onChange={(e) => setEditForm({ ...editForm, address: e.target.value })} />
+            {editError && <p className="whitespace-pre-line text-sm text-red-600">{editError}</p>}
+            <button type="submit" className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white">Save changes</button>
+          </form>
+        </div>
+      )}
 
       {history && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setHistory(null)}>

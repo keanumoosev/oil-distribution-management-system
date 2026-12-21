@@ -1,0 +1,24 @@
+# VM2 = database server: PostgreSQL only. It must NOT be open to the internet: only VM1 may connect.
+# Two layers: (1) published on VM2's private IP only, (2) the VM firewall allows port 5432 from VM1's IP only
+# (see docs/DEPLOYMENT.md).
+services:
+  db:
+    image: postgres:15
+    container_name: logistics_db
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "${VM2_PRIVATE_IP}:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:

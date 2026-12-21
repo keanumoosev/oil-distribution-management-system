@@ -1,13 +1,13 @@
 import uuid
 from datetime import datetime, timezone
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from app.api import deps
-from app.models.models import Customer, CustomerCourierAssignment, User, UserRole
+from app.models.models import Customer, CustomerCourierAssignment, Order, User, UserRole
 from app.schemas.schemas import (
-    CustomerResponse, CustomerCreate, CourierChange, CustomerAssignmentResponse,
+    CustomerResponse, CustomerCreate, CustomerUpdate, CourierChange, CustomerAssignmentResponse,
 )
 from app.services.order_service import get_active_courier, is_staff
 
@@ -47,6 +47,55 @@ def create_customer(
     db.commit()
     db.refresh(customer)
     return customer
+
+
+def _get_visible_customer(db: Session, customer_id: uuid.UUID, user: User) -> Customer:
+    """A courier only sees their own customers: someone else's customer answers 404, like a missing one."""
+    customer = db.query(Customer).filter(Customer.id == customer_id).with_for_update().first()
+    if not customer or (not is_staff(user) and customer.courier_id != user.id):
+        raise HTTPException(status_code=404, detail="Customer not found")
+    return customer
+
+
+@router.put("/{customer_id}", response_model=CustomerResponse)
+def update_customer(
+    customer_id: uuid.UUID,
+    body: CustomerUpdate,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.get_current_user),
+):
+    """Edit name, phone, address or map position. Staff: any customer. Courier: only their own."""
+    changes = body.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Send at least one field to change")
+    for field in ("name", "phone", "address"):
+        if field in changes and changes[field] is None:
+            raise HTTPException(status_code=422, detail=f"{field} cannot be empty")
+    customer = _get_visible_customer(db, customer_id, current_user)
+    for field, value in changes.items():
+        setattr(customer, field, value)
+    db.commit()
+    db.refresh(customer)
+    return customer
+
+
+@router.delete("/{customer_id}", status_code=204)
+def delete_customer(
+    customer_id: uuid.UUID,
+    db: Session = Depends(deps.get_db),
+    current_user: User = Depends(deps.require_role([UserRole.ADMIN, UserRole.COURIER])),
+):
+    """Admin or the owning courier may delete a customer who has NO orders (for example one typed by mistake).
+    A customer with orders is kept, because the order history must stay intact."""
+    customer = _get_visible_customer(db, customer_id, current_user)
+    order_count = db.query(Order).filter(Order.customer_id == customer.id).count()
+    if order_count:
+        raise HTTPException(status_code=409,
+                            detail=f"Customer has {order_count} order(s) and cannot be deleted")
+    db.query(CustomerCourierAssignment).filter_by(customer_id=customer.id).delete()
+    db.delete(customer)
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.put("/{customer_id}/courier", response_model=CustomerResponse)

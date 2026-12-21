@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-21 - Course requirements: CRUD, bot access control, two-VM deployment
+
+### Added
+- `PUT /customers/{id}` (partial edit) and `DELETE /customers/{id}` (admin or owning courier; refused with 409 when the customer has orders). Edit and Delete buttons on the Customers page. 76 backend tests.
+- Step 3b frontend: courier app tabs (route, orders, handovers, new order), admin order screen with history, load check, change courier, cancel; customers show their courier.
+- `deploy/vm1` (frontend + backend + Cloudflare tunnel), `deploy/vm2` (PostgreSQL only, private IP, firewall) and `deploy/vm2/backup.sh` (daily dump). `docs/DEPLOYMENT.md`, `docs/architecture-web.svg/png`, root `README.md`.
+- `frontend/nginx.conf` proxies `/api/` to the backend, so the whole site can use one address.
+
+### Changed
+- Telegram bot: an empty `TELEGRAM_CHAT_IDS` now means nobody is allowed (it used to mean everybody). Strangers get no reply; their chat id is only written to the log. A global error handler and try/except in the scheduled jobs keep the bot alive.
+- CI: removed the SSH deploy job, upgraded actions to Node 24 versions, added `automation/pytest.ini`.
+- No database schema change.
+
 ## 2026-12-20 - Step 3: courier ownership, order handovers, order audit log (schema change, approved)
 
 ### Why

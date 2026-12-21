@@ -117,6 +117,15 @@ class CustomerCreate(CustomerBase):
     # Couriers: leave empty (the customer becomes theirs). Admin/employee: required.
     courier_id: Optional[uuid.UUID] = None
 
+class CustomerUpdate(BaseModel):
+    """Partial update: send only the fields that change."""
+    name: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]] = None
+    phone: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]] = None
+    address: Optional[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]] = None
+    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
+    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+
+
 class CustomerResponse(CustomerBase):
     id: uuid.UUID
     courier_id: Optional[uuid.UUID] = None

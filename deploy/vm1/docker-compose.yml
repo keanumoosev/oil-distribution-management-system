@@ -1,0 +1,44 @@
+# VM1 = application server: frontend (nginx) + backend (FastAPI) + Cloudflare tunnel.
+# The database is NOT here: it runs on VM2 (see ../vm2).
+# Code comes from Git: run "git pull", then "docker compose up -d --build" in this folder.
+services:
+  backend:
+    build: ../../backend
+    container_name: logistics_backend
+    restart: always
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${VM2_DB_HOST}:5432/${POSTGRES_DB}
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+    # Only reachable from this VM (nginx in the frontend container proxies /api to it). Not open to the internet.
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  frontend:
+    build:
+      context: ../../frontend
+      args:
+        VITE_API_URL: /api/v1        # relative: the browser uses the site's own address
+    container_name: logistics_frontend
+    restart: always
+    ports:
+      - "127.0.0.1:80:80"            # the tunnel container reaches it as frontend:80; nothing is open to the internet
+    depends_on:
+      - backend
+
+  # Cloudflare Tunnel: opens an OUTBOUND connection to Cloudflare, so no inbound port is needed on the VM.
+  # Cloudflare terminates HTTPS and sends the traffic through the tunnel to http://frontend:80.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: logistics_cloudflared
+    restart: always
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - frontend
