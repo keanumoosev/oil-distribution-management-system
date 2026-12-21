@@ -20,7 +20,8 @@ def login_for_access_token(
 
     # Only bcrypt hashes are accepted; legacy SHA-256 seed hashes must be
     # converted with scripts/rehash_seed_users.py.
-    if not user or not security.verify_password(form_data.password, user.password_hash):
+    # Same answer for unknown, wrong-password and deactivated accounts: nothing is revealed about which one it was.
+    if not user or not user.is_active or not security.verify_password(form_data.password, user.password_hash):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",

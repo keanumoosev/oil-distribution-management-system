@@ -25,6 +25,8 @@ curl http://localhost:8000/health   # {"status":"ok"}
 App: http://localhost:5173 . API docs: http://localhost:8000/docs . Telegram bot: `docker compose --profile bot up -d`.
 Create or reset an admin: `docker compose exec backend python scripts/create_admin.py --email ... --password ...`.
 Backend tests (need seeded data): `cd backend && python -m pytest -q -c ../pytest.ini --rootdir=.` with `DATABASE_URL` set.
+The tests log in as the seeded `admin@company.az` / `admin123`. The seed script no longer has fixed passwords, so seed the TEST database with
+`SEED_ADMIN_PASSWORD=admin123 SEED_COURIER_PASSWORD=courier123 python scripts/seed_synthetic_data.py` (never on a real or public database).
 
 ## Local database facts
 The Docker volume was created with user `oil_admin`, database `oil_logistics` (not `admin` / `engine_oil_logistics`).

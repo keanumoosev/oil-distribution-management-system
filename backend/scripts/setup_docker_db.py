@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -9,17 +10,23 @@ from app.models.models import Base, User, UserRole
 from app.core.security import get_password_hash
 
 def setup():
+    # The admin login comes from the environment: no password is stored in the code.
+    email = os.environ.get("ADMIN_EMAIL")
+    password = os.environ.get("ADMIN_PASSWORD")
+    if not email or not password or len(password) < 8:
+        sys.exit("Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 8 characters). Prefer create_admin.py after `alembic upgrade head`.")
+
     # 1. Generate all tables in the fresh Docker database
     Base.metadata.create_all(bind=engine)
-    
+
     db = SessionLocal()
     try:
         # 2. Create the admin user if they don't exist
-        existing_admin = db.query(User).filter(User.email == "admin@company.az").first()
+        existing_admin = db.query(User).filter(User.email == email).first()
         if not existing_admin:
             admin = User(
-                email="admin@company.az",
-                password_hash=get_password_hash("admin123"),
+                email=email,
+                password_hash=get_password_hash(password),
                 full_name="System Admin",
                 role=UserRole.ADMIN
             )

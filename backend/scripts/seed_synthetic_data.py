@@ -1,3 +1,5 @@
+import os
+import secrets
 import sys
 from pathlib import Path
 
@@ -22,7 +24,21 @@ def hash_password(password: str) -> str:
     # Same bcrypt hashing as real accounts, so seed users can log in without a fallback.
     return get_password_hash(password)
 
+def seed_password(env_name: str, generated: dict, email: str) -> str:
+    """Password for a seed account: from the environment, else random (printed once at the end).
+
+    No fixed password ever ends up in the code. For the test database set SEED_ADMIN_PASSWORD / SEED_COURIER_PASSWORD
+    to what the tests expect (see CLAUDE.md). Never run this script on the production database: use create_admin.py.
+    """
+    password = os.environ.get(env_name)
+    if not password:
+        password = secrets.token_urlsafe(12)
+        generated[email] = password
+    return password
+
+
 def seed_database():
+    generated: dict = {}
     db = SessionLocal()
     try:
         print("Seeding locations...")
@@ -81,13 +97,13 @@ def seed_database():
         admin_user = User(
             full_name="Admin Manager",
             email="admin@company.az",
-            password_hash=hash_password("admin123"),
+            password_hash=hash_password(seed_password("SEED_ADMIN_PASSWORD", generated, "admin@company.az")),
             role=UserRole.ADMIN,
         )
         courier_user = User(
             full_name="Samir Courier",
             email="samir@courier.az",
-            password_hash=hash_password("courier123"),
+            password_hash=hash_password(seed_password("SEED_COURIER_PASSWORD", generated, "samir@courier.az")),
             role=UserRole.COURIER,
         )
         db.add_all([admin_user, courier_user])
@@ -128,6 +144,8 @@ def seed_database():
 
         db.commit()
         print("Database seeded successfully!")
+        for email, password in generated.items():
+            print(f"Generated login (shown once): {email} / {password}")
 
     except Exception as e:
         db.rollback()
