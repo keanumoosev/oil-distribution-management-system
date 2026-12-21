@@ -3,23 +3,12 @@
 Bu fayl `docs/teqdimat-az.pptx` slaydlarını rahat danışmaq üçündür. Hər slaydın qeydlər (speaker notes) hissəsində də
 "nə deyək" mətni var. Hər iki nəfər bütün layihəni izah edə bilməlidir, çünki sualı istənilən birinizə verə bilərlər.
 
-## 1. Bir cümlə ilə layihə
+Bir cümlə ilə layihə
 Kuryerlərin kağız dəftərdə apardığı sifarişləri və anbar qalığını bir sistemə köçürdük: veb sayt (admin, işçi, kuryer üçün) və
 Telegram bot (hesabat, xəbərdarlıq, düymələr). Hamısı bir Ubuntu maşında Docker ilə işləyir və Cloudflare ilə internetə çıxır.
 
-## 2. Kim nəyi deyir (təklif, özünüz dəyişin)
-| Slayd | Mövzu | Kim |
-|---|---|---|
-| 1-3 | Giriş, problem, nə düzəltdik | 1-ci natiq |
-| 4 | Arxitektura | 1-ci natiq |
-| 5-7 | Frontend, Backend, PostgreSQL | 2-ci natiq |
-| 8-10 | Docker, Dockerfile, konteynerlər | 1-ci natiq |
-| 11-12 | İnternetə çıxış (DNS), təhlükəsizlik | 2-ci natiq |
-| 13-14 | Koddan sayta, sifariş axını və loglar | 1-ci natiq |
-| 15 | Canlı nümayiş | Hər ikisi (biri göstərir, biri izah edir) |
-| 16-17 | Çətinliklər, suallar | Hər ikisi |
 
-## 3. Terminlər (sadə dillə)
+ Terminlər (sadə dillə)
 | Termin | Sadə izah |
 |---|---|
 | **Frontend** | Brauzerdə görünən sayt (React ilə yazılıb). |
@@ -45,7 +34,7 @@ Telegram bot (hesabat, xəbərdarlıq, düymələr). Hamısı bir Ubuntu maşın
 | **JWT** | Giriş edəndən sonra verilən vaxtlı bilet; hər sorğu onunla gedir. |
 | **Telegram bot token** | Botun şifrəsi (@BotFather verir). Heç yerdə açıq yazılmır. |
 
-## 4. Ehtimal olunan suallar və cavablar
+ Ehtimal olunan suallar və cavablar
 1. **Niyə Docker?** Hər maşında eyni işləsin, bir əmrlə qalxsın, quraşdırma səhvləri olmasın.
 2. **Baza internetdən görünürmü?** Xeyr. Port yalnız maşının daxilində açılır, kənardan qoşulmaq olmur.
 3. **A və CNAME fərqi?** A adı IP ünvana, CNAME adı başqa ada bağlayır. Biz tunel istifadə etdiyimiz üçün CNAME qoyduq.
@@ -65,7 +54,7 @@ Telegram bot (hesabat, xəbərdarlıq, düymələr). Hamısı bir Ubuntu maşın
 
 
 
-## 6. Təqdimat günü yoxlama siyahısı
+ Təqdimat günü yoxlama siyahısı
 - [ ] Maşın şarjdadır, yuxu rejimi və ekran söndürmə qapalıdır.
 - [ ] `docker compose ps`: bütün konteynerlər `Up` (baza və backend `healthy`).
 - [ ] Sayt domen adı ilə açılır, brauzerdə qıfıl var.
