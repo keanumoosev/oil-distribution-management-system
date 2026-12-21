@@ -56,7 +56,7 @@ Postgres (migrated and seeded), never against `oil_logistics`: source `.env`, th
   (.github/workflows/ci-cd.yml). This is for a course assignment: automation project, Docker on an Ubuntu VM,
   Telegram output, architecture diagram (docs/architecture-automation.png).
 
-## Step 2: security and validation. DONE (2a-2f, one commit each), not yet pushed. No schema changes.
+## Step 2: security and validation. DONE (2a-2f, one commit each), pushed. No schema changes.
 Findings from reading the code (file: issue):
 1. DONE (2a): `backend/scripts/update_admin.py` deleted; `create_admin.py` covers it. The password stays in GitHub history:
    the user was told to treat it as exposed. The old `Admin Manager` account may still have it; check it was reset or deactivated.
@@ -65,8 +65,9 @@ Findings from reading the code (file: issue):
 3. DONE (2c): config refuses known/short `SECRET_KEY` unless `ALLOW_INSECURE_DEV_SECRET=true`. The user's `.env` had the
    `.env.example` placeholder; they were told to generate a new key. `tests/conftest.py` sets a random test key.
 4. DONE (2c): `deps.py` returns 401 + `WWW-Authenticate: Bearer` for every token failure. Tests: `tests/test_token_security.py`.
-5. DONE (2d): `backend/app/api/v1/products.py`: the GET list has no auth. Require login (confirm no public client first).
-6. DONE (2d): `backend/app/api/v1/customers.py`: any logged-in user, including couriers, can create customers. Restrict to admin/employee.
+5. DONE (2d): `backend/app/api/v1/products.py`: the GET list now requires login.
+6. DONE (2d): `backend/app/api/v1/customers.py`: customer creation was restricted to admin/employee. Step 3 later let
+   couriers create their own customers (assigned to themselves).
 7. DONE (2e): `backend/app/services/order_service.py` and `schemas.py`: validate that the customer and source location exist
    (404, not 500) and require at least one item (`OrderCreate.items` min length 1). Note the service flushes the order
    before validating products, so check the order of operations.
@@ -77,7 +78,7 @@ Findings from reading the code (file: issue):
    violates a CHECK constraint and returns 500. Check `services/inventory_service.py` and reuse it.
 10. DONE: 55 backend tests (run them with the `oil_logistics_test` recipe above).
 
-## Step 3: courier ownership, handovers, audit log. DONE (schema approved by the user 2026-12-20), not yet pushed.
+## Step 3: courier ownership, handovers, audit log. DONE (schema approved by the user 2026-12-20), pushed.
 How the business works (from the user): a customer phones THEIR OWN courier; the courier notes the order, confirms it
 and loads the goods at the warehouse himself; a warehouse worker notes the load on a paper clipboard; the admin wants
 to see and control everything. Couriers do not give each other customers, but a busy courier can hand an ORDER to a
@@ -87,15 +88,14 @@ colleague who accepts it. Full decisions: `docs/BUSINESS_RULES.md` section C.
 - Couriers see/act on only their own customers and orders (others' orders answer 404). Endpoints: see `docs/API_DOCUMENTATION.md`.
 - Tests: `tests/test_courier_flow.py`; 70 tests total. Order and stock tests must use the seeded admin, because
   temporary users cannot be deleted once orders or movements reference them (the fixture deactivates them).
-- NOT done: frontend screens for Step 3 (courier order entry, handover inbox, admin history/check-load views).
+- Frontend for Step 3 (courier order entry, handovers, load check, history) is done in Step 3b (commit 1fa5ae0).
 
 ## Later steps
-- Step 3b: frontend for Step 3 (see above).
-- Step 4: delivery lifecycle (picked_up, in_transit, delivered/failed) and stock return on failure.
+- Step 4 (next): delivery lifecycle (picked_up, in_transit, delivered/failed) and stock return on failure.
 - Step 5: production readiness: HTTPS (Caddy), database backups, pinned dependencies, backend tests in CI, logging.
 
 ## Git state to check first
-Run `git status` and `git log --oneline -5`. Step 1 and the login fix should be committed before Step 2 starts.
+Run `git status` and `git log --oneline -5`.
 The folders `step1-patch/` and `login-fix/` must not be in the repo.
 
 ## Admin login (kept out of git)
