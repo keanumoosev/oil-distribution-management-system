@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import EventsModal from '../components/EventsModal';
 import OrderForm from '../components/OrderForm';
+import OrderDetailsModal from '../components/OrderDetailsModal';
+import { money, orderTotal, itemCount } from '../components/money';
 import Modal from '../components/Modal';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -31,6 +33,7 @@ const Orders = () => {
 
   const [showForm, setShowForm] = useState(false);
   const [history, setHistory] = useState<any | null>(null);
+  const [details, setDetails] = useState<any | null>(null);
   const [loadCheck, setLoadCheck] = useState<{ order: any; note: string } | null>(null);
   const [moving, setMoving] = useState<{ order: any; courierId: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -109,6 +112,7 @@ const Orders = () => {
       )}
       {isAdmin && canEditOpen(order) && <Button size="sm" variant="ghost" onClick={() => setMoving({ order, courierId: '' })}>Change courier</Button>}
       {canEditOpen(order) && <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" disabled={busy} onClick={() => cancel(order)}>Cancel</Button>}
+      <Button size="sm" variant="ghost" onClick={() => setDetails(order)}>Details</Button>
       <Button size="sm" variant="ghost" onClick={() => setHistory(order)}>History</Button>
     </div>
   );
@@ -145,6 +149,10 @@ const Orders = () => {
                   </div>
                   <StatusBadge status={order.status} />
                 </div>
+                <button type="button" onClick={() => setDetails(order)} className="block w-full rounded-lg bg-gray-50 p-2 text-left text-sm text-gray-800 hover:bg-gray-100">
+                  <span className="block truncate">{order.items.map((i: any) => `${i.quantity} × ${i.product.name}`).join(', ')}</span>
+                  <span className="font-bold text-gray-900">{money(orderTotal(order))}</span>
+                </button>
                 {actions(order)}
               </Card></li>
             ))}
@@ -153,12 +161,21 @@ const Orders = () => {
           {/* Laptop: table */}
           <div className="hidden md:block">
             <Table>
-              <THead><Th>Order Number</Th><Th>Customer</Th><Th>Courier</Th><Th>Status</Th><Th>Actions</Th></THead>
+              <THead><Th>Order Number</Th><Th>Customer</Th><Th>Items</Th><Th align="right">Total</Th><Th>Courier</Th><Th>Status</Th><Th>Actions</Th></THead>
               <TBody>
                 {visible.map((order) => (
                   <tr key={order.id} className="hover:bg-gray-50">
-                    <Td className="font-semibold text-gray-900">{order.order_number}</Td>
+                    <Td className="font-semibold text-gray-900">
+                      <button type="button" onClick={() => setDetails(order)} className="underline decoration-dotted underline-offset-2 hover:text-blue-700">{order.order_number}</button>
+                    </Td>
                     <Td>{order.customer?.name || 'Unknown'}</Td>
+                    <Td>
+                      <span className="block max-w-56 truncate" title={order.items.map((i: any) => `${i.quantity} × ${i.product.name}`).join(', ')}>
+                        {order.items.map((i: any) => `${i.quantity} × ${i.product.name}`).join(', ')}
+                      </span>
+                      <span className="text-xs text-gray-600">{itemCount(order)} units</span>
+                    </Td>
+                    <Td align="right" className="font-semibold text-gray-900">{money(orderTotal(order))}</Td>
                     <Td>{courierName(order.courier_id)}</Td>
                     <Td><StatusBadge status={order.status} /></Td>
                     <Td>{actions(order)}</Td>
@@ -174,6 +191,11 @@ const Orders = () => {
         <Modal title="New order" size="lg" onClose={() => setShowForm(false)}>
           <OrderForm onCreated={() => { setShowForm(false); toast.success('Order created'); fetchOrders(); }} onCancel={() => setShowForm(false)} />
         </Modal>
+      )}
+
+      {details && (
+        <OrderDetailsModal order={details} courierName={courierName(details.courier_id)} onClose={() => setDetails(null)}
+          onHistory={() => { setHistory(details); setDetails(null); }} />
       )}
 
       {history && <EventsModal orderId={history.id} orderNumber={history.order_number} onClose={() => setHistory(null)} />}

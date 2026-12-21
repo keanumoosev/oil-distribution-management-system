@@ -65,8 +65,9 @@ def fmt_order(order: dict) -> str:
              f"👤 {escape(order['customer']['name'])}"]
     total = 0.0
     for it in order.get("items", []):
-        total += it["quantity"] * float(it["unit_price"])
-        lines.append(f"   • {escape(it['product']['name'])} × {it['quantity']}")
+        line = it["quantity"] * float(it["unit_price"])
+        total += line
+        lines.append(f"   • {escape(it['product']['name'])} × {it['quantity']} · {float(it['unit_price']):.2f} ₼ = {line:.2f} ₼")
     lines.append(f"💰 {total:,.2f} ₼".replace(",", " "))
     return "\n".join(lines)
 

@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import EventsModal from '../components/EventsModal';
 import OrderForm from '../components/OrderForm';
+import OrderDetailsModal from '../components/OrderDetailsModal';
+import { money, orderTotal } from '../components/money';
 import Modal from '../components/Modal';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -28,6 +30,7 @@ const CourierApp = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [history, setHistory] = useState<any | null>(null);
+  const [details, setDetails] = useState<any | null>(null);
   const [offer, setOffer] = useState<{ order: any; to: string; note: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -113,7 +116,10 @@ const CourierApp = () => {
               <a href={`tel:${order.customer.phone}`} className="flex min-h-11 items-center gap-3 text-base font-semibold text-blue-700">
                 <Phone className="h-5 w-5 shrink-0" aria-hidden /> {order.customer.phone}
               </a>
-              <p className="text-sm text-gray-700">{itemsText(order)}</p>
+              <button type="button" onClick={() => setDetails(order)} className="block w-full rounded-lg bg-gray-50 p-3 text-left text-sm text-gray-800 active:bg-gray-100">
+                <span className="block">{itemsText(order)}</span>
+                <span className="mt-1 block font-bold text-gray-900">{money(orderTotal(order))} · tap for details</span>
+              </button>
             </div>
             <div className="border-t border-gray-200 bg-gray-50 p-4">
               <Button variant="success" size="lg" block disabled={busy}
@@ -140,7 +146,10 @@ const CourierApp = () => {
             </div>
             <div>
               <p className="font-semibold text-gray-900">{order.customer.name}</p>
-              <p className="text-sm text-gray-700">{itemsText(order)}</p>
+              <button type="button" onClick={() => setDetails(order)} className="mt-1 block w-full rounded-lg bg-gray-50 p-3 text-left text-sm text-gray-800 active:bg-gray-100">
+                <span className="block">{itemsText(order)}</span>
+                <span className="mt-1 block font-bold text-gray-900">{money(orderTotal(order))} · tap for details</span>
+              </button>
             </div>
 
             {offeredIds.has(order.id) ? (
@@ -175,6 +184,7 @@ const CourierApp = () => {
             <Card key={h.id} className="space-y-2">
               <p className="font-bold text-gray-900">{h.order.order_number} · {h.order.customer.name}</p>
               <p className="text-sm text-gray-700">{itemsText(h.order)}</p>
+              <p className="text-sm font-bold text-gray-900">{money(orderTotal(h.order))}</p>
               {h.note && <p className="text-sm text-gray-700">“{h.note}”</p>}
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <Button size="lg" variant="success" disabled={busy} onClick={() => post(`/orders/handovers/${h.id}/accept`, 'Order accepted', 'Failed to accept')}>Accept</Button>
@@ -218,6 +228,10 @@ const CourierApp = () => {
           ))}
         </div>
       </nav>
+
+      {details && (
+        <OrderDetailsModal order={details} onClose={() => setDetails(null)} onHistory={() => { setHistory(details); setDetails(null); }} />
+      )}
 
       {history && <EventsModal orderId={history.id} orderNumber={history.order_number} onClose={() => setHistory(null)} />}
 

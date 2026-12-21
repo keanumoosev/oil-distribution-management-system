@@ -65,7 +65,7 @@ def test_fmt_order_escapes_html_and_totals():
     text = orders.fmt_order(order)
     assert "<b>Evil</b>" not in text and "&lt;b&gt;Evil&lt;/b&gt;" in text
     assert "Oil &lt;1L&gt; × 2" in text
-    assert "21.00" in text
+    assert "10.50 ₼ = 21.00 ₼" in text
 
 
 def test_fmt_events():

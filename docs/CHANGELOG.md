@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-21 - Order details everywhere
+
+### Added
+- Order details dialog (web): customer with phone and address, courier, every product with SKU, size, quantity, unit price, line total, and the order total. Open it from the order number or the Details button on the Orders page, or by tapping the items in the courier app.
+- Orders table shows the items and the total; phone cards show the items summary and total.
+- Bot: order messages now show unit price and line total per product.
+- No API or schema change (the order response already carried these fields).
+
 ## 2026-12-21 - Telegram bot: interactive orders
 
 ### Added
