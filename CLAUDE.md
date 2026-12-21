@@ -97,3 +97,12 @@ colleague who accepts it. Full decisions: `docs/BUSINESS_RULES.md` section C.
 ## Git state to check first
 Run `git status` and `git log --oneline -5`. Step 1 and the login fix should be committed before Step 2 starts.
 The folders `step1-patch/` and `login-fix/` must not be in the repo.
+
+## Admin login (kept out of git)
+`.env` (gitignored) holds `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`. The password itself lives only there and, hashed, in the
+Docker database volume. If the login ever stops working, reset it with one command, nothing to retype:
+```bash
+cd ~/engine-oil-logistics && set -a && . ./.env && set +a && \
+docker compose exec -T -e ADMIN_EMAIL -e ADMIN_PASSWORD -e ADMIN_NAME backend python scripts/create_admin.py
+```
+Never print or commit the values. `docker compose down -v` deletes the database volume (and all data): do not use `-v`.
