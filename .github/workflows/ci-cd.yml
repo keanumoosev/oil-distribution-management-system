@@ -38,19 +38,5 @@ jobs:
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
 
-  deploy:
-    needs: build-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Ubuntu VM-ə SSH ilə deploy
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          script: |
-            cd ~/oil-distribution-management-system
-            git pull --ff-only
-            docker compose pull telegram_bot
-            docker compose up -d telegram_bot
-            docker image prune -f
+  # No deploy job: the bot runs on the owner's own Ubuntu machine, which GitHub cannot reach.
+  # Update it by hand: git pull && docker compose --profile bot pull && docker compose --profile bot up -d
