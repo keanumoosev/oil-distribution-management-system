@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, ShoppingCart } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import EventsModal from '../components/EventsModal';
 import OrderForm from '../components/OrderForm';
+import Modal from '../components/Modal';
+import Button from '../components/Button';
+import Card from '../components/Card';
+import { Select, Textarea, FilterSelect } from '../components/Input';
+import { Table, THead, Th, Td, TBody } from '../components/Table';
+import { PageHeader, LoadingState, EmptyState, ErrorState } from '../components/States';
+import { useConfirm, useToast } from '../components/Feedback';
 import { errorMessage } from '../components/errors';
 
 const FILTERS = ['all', 'draft', 'confirmed', 'dispatched', 'delivered', 'cancelled'];
@@ -12,13 +19,21 @@ const FILTERS = ['all', 'draft', 'confirmed', 'dispatched', 'delivered', 'cancel
 const Orders = () => {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
+  const confirm = useConfirm();
+  const toast = useToast();
+
   const [orders, setOrders] = useState<any[]>([]);
   const [couriers, setCouriers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-  const [history, setHistory] = useState<any | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState('all');
   const [courierFilter, setCourierFilter] = useState('');
+
+  const [showForm, setShowForm] = useState(false);
+  const [history, setHistory] = useState<any | null>(null);
+  const [loadCheck, setLoadCheck] = useState<{ order: any; note: string } | null>(null);
+  const [moving, setMoving] = useState<{ order: any; courierId: string } | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     try {
@@ -28,8 +43,9 @@ const Orders = () => {
       ]);
       setOrders(o.data);
       setCouriers(c.data);
+      setLoadError('');
     } catch (error) {
-      console.error('Failed to fetch orders', error);
+      setLoadError(errorMessage(error, 'Failed to load orders'));
     } finally {
       setIsLoading(false);
     }
@@ -39,108 +55,152 @@ const Orders = () => {
 
   const courierName = (id?: string | null) => couriers.find((c) => c.id === id)?.full_name ?? '—';
 
-  const call = async (fn: () => Promise<unknown>, fallback: string) => {
+  const run = async (fn: () => Promise<unknown>, success: string, fallback: string) => {
+    setBusy(true);
     try {
       await fn();
+      toast.success(success);
       await fetchOrders();
-    } catch (error: any) {
-      alert(errorMessage(error, fallback));
+      return true;
+    } catch (error) {
+      toast.error(errorMessage(error, fallback));
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const act = (id: string, action: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
-    call(() => api.post(`/orders/${id}/${action}`), `Failed to ${action} order`);
+  const post = (order: any, action: string, success: string) =>
+    run(() => api.post(`/orders/${order.id}/${action}`), success, `Failed to ${action} the order`);
+
+  const dispatch = async (order: any) => {
+    if (await confirm({ title: `Dispatch ${order.order_number}?`, message: 'The goods leave the warehouse and stock is reduced.', confirmLabel: 'Dispatch' }))
+      post(order, 'dispatch', `${order.order_number} dispatched`);
   };
 
-  const checkLoad = (id: string) => {
-    const note = window.prompt('Note from the warehouse clipboard (optional):');
-    if (note === null) return; // pressed Cancel
-    call(() => api.post(`/orders/${id}/check-load`, { note: note.trim() || null }), 'Failed to record the load check');
+  const cancel = async (order: any) => {
+    if (await confirm({ title: `Cancel ${order.order_number}?`, message: 'The reserved stock is released. This cannot be undone.', confirmLabel: 'Cancel order', danger: true }))
+      post(order, 'cancel', `${order.order_number} cancelled`);
   };
 
-  const changeCourier = (order: any) => {
-    const list = couriers.map((c, i) => `${i + 1}. ${c.full_name}`).join('\n');
-    const answer = window.prompt(`Move ${order.order_number} to which courier? Type the number:\n${list}`);
-    if (!answer) return;
-    const chosen = couriers[parseInt(answer, 10) - 1];
-    if (!chosen) return alert('That number is not in the list.');
-    call(() => api.put(`/orders/${order.id}/courier`, { courier_id: chosen.id }), 'Failed to change the courier');
+  const submitLoadCheck = async () => {
+    if (!loadCheck) return;
+    const ok = await run(() => api.post(`/orders/${loadCheck.order.id}/check-load`, { note: loadCheck.note.trim() || null }),
+      'Load check recorded', 'Failed to record the load check');
+    if (ok) setLoadCheck(null);
   };
 
-  const link = 'font-medium hover:underline';
+  const submitMove = async () => {
+    if (!moving?.courierId) return;
+    const ok = await run(() => api.put(`/orders/${moving.order.id}/courier`, { courier_id: moving.courierId }),
+      'Courier changed', 'Failed to change the courier');
+    if (ok) setMoving(null);
+  };
+
   const visible = orders.filter((o) => filter === 'all' || o.status === filter);
+  const canEditOpen = (o: any) => o.status === 'draft' || o.status === 'confirmed';
 
-  if (isLoading) return <div className="p-4 text-gray-500">Loading orders...</div>;
+  const actions = (order: any) => (
+    <div className="flex flex-wrap items-center gap-1">
+      {order.status === 'draft' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => post(order, 'confirm', `${order.order_number} confirmed`)}>Confirm</Button>}
+      {order.status === 'confirmed' && <Button size="sm" disabled={busy} onClick={() => dispatch(order)}>Dispatch</Button>}
+      {(order.status === 'confirmed' || order.status === 'dispatched') && (
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setLoadCheck({ order, note: '' })}>Load checked</Button>
+      )}
+      {isAdmin && canEditOpen(order) && <Button size="sm" variant="ghost" onClick={() => setMoving({ order, courierId: '' })}>Change courier</Button>}
+      {canEditOpen(order) && <Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50" disabled={busy} onClick={() => cancel(order)}>Cancel</Button>}
+      <Button size="sm" variant="ghost" onClick={() => setHistory(order)}>History</Button>
+    </div>
+  );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-gray-900">Order Management</h1>
-        <button onClick={() => setShowForm((v) => !v)}
-          className="flex items-center rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">
-          <Plus className="mr-2 h-4 w-4" /> New order
-        </button>
-      </div>
+      <PageHeader title="Order Management" subtitle={`${orders.length} order${orders.length === 1 ? '' : 's'}`}
+        actions={<Button icon={<Plus className="h-4 w-4" aria-hidden />} onClick={() => setShowForm(true)}>New order</Button>} />
 
-      {showForm && (
-        <div className="max-w-xl">
-          <OrderForm onCreated={() => { setShowForm(false); fetchOrders(); }} onCancel={() => setShowForm(false)} />
-        </div>
-      )}
-
-      <div className="flex flex-wrap gap-3">
-        <select className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          {FILTERS.map((f) => <option key={f} value={f}>{f === 'all' ? 'All statuses' : f}</option>)}
-        </select>
-        <select className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm" value={courierFilter} onChange={(e) => setCourierFilter(e.target.value)}>
+      <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
+        <FilterSelect label="Filter by status" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          {FILTERS.map((f) => <option key={f} value={f}>{f === 'all' ? 'All statuses' : f[0].toUpperCase() + f.slice(1)}</option>)}
+        </FilterSelect>
+        <FilterSelect label="Filter by courier" value={courierFilter} onChange={(e) => setCourierFilter(e.target.value)}>
           <option value="">All couriers</option>
           {couriers.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-        </select>
+        </FilterSelect>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm text-gray-500">
-          <thead className="bg-gray-50 text-xs uppercase text-gray-700">
-            <tr>
-              <th className="px-6 py-4 font-medium">Order Number</th>
-              <th className="px-6 py-4 font-medium">Customer</th>
-              <th className="px-6 py-4 font-medium">Courier</th>
-              <th className="px-6 py-4 font-medium">Status</th>
-              <th className="px-6 py-4 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-200">
+      {isLoading ? <LoadingState label="Loading orders..." /> : loadError ? <ErrorState message={loadError} onRetry={fetchOrders} /> : visible.length === 0 ? (
+        <Card><EmptyState icon={<ShoppingCart className="h-6 w-6" aria-hidden />} title="No orders found"
+          text={filter === 'all' && !courierFilter ? 'Create the first order with the New order button.' : 'Try another filter.'} /></Card>
+      ) : (
+        <>
+          {/* Phone: one card per order */}
+          <ul className="space-y-3 md:hidden">
             {visible.map((order) => (
-              <tr key={order.id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 font-medium text-gray-900">{order.order_number}</td>
-                <td className="px-6 py-4">{order.customer?.name || 'Unknown'}</td>
-                <td className="px-6 py-4">{courierName(order.courier_id)}</td>
-                <td className="px-6 py-4"><StatusBadge status={order.status} /></td>
-                <td className="space-x-3 px-6 py-4 text-right">
-                  {order.status === 'draft' && <button onClick={() => act(order.id, 'confirm')} className={`${link} text-amber-600`}>Confirm</button>}
-                  {order.status === 'confirmed' && <button onClick={() => act(order.id, 'dispatch', 'Dispatch this order? Stock leaves the warehouse.')} className={`${link} text-blue-600`}>Dispatch</button>}
-                  {(order.status === 'confirmed' || order.status === 'dispatched') && (
-                    <button onClick={() => checkLoad(order.id)} className={`${link} text-green-700`}>Load checked</button>
-                  )}
-                  {isAdmin && (order.status === 'draft' || order.status === 'confirmed') && (
-                    <button onClick={() => changeCourier(order)} className={`${link} text-gray-700`}>Change courier</button>
-                  )}
-                  {(order.status === 'draft' || order.status === 'confirmed') && (
-                    <button onClick={() => act(order.id, 'cancel', 'Cancel this order?')} className={`${link} text-red-600`}>Cancel</button>
-                  )}
-                  <button onClick={() => setHistory(order)} className={`${link} text-gray-500`}>History</button>
-                </td>
-              </tr>
+              <li key={order.id}><Card className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-gray-900">{order.order_number}</p>
+                    <p className="truncate text-sm text-gray-700">{order.customer?.name || 'Unknown'}</p>
+                    <p className="text-xs text-gray-600">Courier: {courierName(order.courier_id)}</p>
+                  </div>
+                  <StatusBadge status={order.status} />
+                </div>
+                {actions(order)}
+              </Card></li>
             ))}
-            {visible.length === 0 && (
-              <tr><td colSpan={5} className="px-6 py-8 text-center text-gray-500">No orders found.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+
+          {/* Laptop: table */}
+          <div className="hidden md:block">
+            <Table>
+              <THead><Th>Order Number</Th><Th>Customer</Th><Th>Courier</Th><Th>Status</Th><Th>Actions</Th></THead>
+              <TBody>
+                {visible.map((order) => (
+                  <tr key={order.id} className="hover:bg-gray-50">
+                    <Td className="font-semibold text-gray-900">{order.order_number}</Td>
+                    <Td>{order.customer?.name || 'Unknown'}</Td>
+                    <Td>{courierName(order.courier_id)}</Td>
+                    <Td><StatusBadge status={order.status} /></Td>
+                    <Td>{actions(order)}</Td>
+                  </tr>
+                ))}
+              </TBody>
+            </Table>
+          </div>
+        </>
+      )}
+
+      {showForm && (
+        <Modal title="New order" size="lg" onClose={() => setShowForm(false)}>
+          <OrderForm onCreated={() => { setShowForm(false); toast.success('Order created'); fetchOrders(); }} onCancel={() => setShowForm(false)} />
+        </Modal>
+      )}
 
       {history && <EventsModal orderId={history.id} orderNumber={history.order_number} onClose={() => setHistory(null)} />}
+
+      {loadCheck && (
+        <Modal title={`Load checked: ${loadCheck.order.order_number}`} onClose={() => setLoadCheck(null)}
+          footer={<>
+            <Button variant="secondary" onClick={() => setLoadCheck(null)}>Cancel</Button>
+            <Button loading={busy} onClick={submitLoadCheck}>Record load check</Button>
+          </>}>
+          <Textarea label="Note from the warehouse clipboard (optional)" maxLength={200} value={loadCheck.note}
+            onChange={(e) => setLoadCheck({ ...loadCheck, note: e.target.value })} />
+        </Modal>
+      )}
+
+      {moving && (
+        <Modal title={`Change courier: ${moving.order.order_number}`} onClose={() => setMoving(null)}
+          footer={<>
+            <Button variant="secondary" onClick={() => setMoving(null)}>Cancel</Button>
+            <Button loading={busy} disabled={!moving.courierId} onClick={submitMove}>Move order</Button>
+          </>}>
+          <Select label="New courier" value={moving.courierId} onChange={(e) => setMoving({ ...moving, courierId: e.target.value })}>
+            <option value="">Choose...</option>
+            {couriers.filter((c) => c.id !== moving.order.courier_id).map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
+          </Select>
+        </Modal>
+      )}
     </div>
   );
 };

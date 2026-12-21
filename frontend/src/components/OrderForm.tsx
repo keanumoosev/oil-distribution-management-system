@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../services/api';
 import { errorMessage } from './errors';
+import { Input, Select } from './Input';
+import Button from './Button';
+import { LoadingState } from './States';
 
 interface Line { product_id: string; quantity: string; }
 interface Props { onCreated: () => void; onCancel?: () => void; }
@@ -11,6 +14,7 @@ interface Props { onCreated: () => void; onCancel?: () => void; }
 const OrderForm = ({ onCreated, onCancel }: Props) => {
   const [customers, setCustomers] = useState<any[]>([]);
   const [inventory, setInventory] = useState<any[]>([]);
+  const [ready, setReady] = useState(false);
   const [customerId, setCustomerId] = useState('');
   const [locationId, setLocationId] = useState('');
   const [lines, setLines] = useState<Line[]>([{ product_id: '', quantity: '1' }]);
@@ -24,7 +28,8 @@ const OrderForm = ({ onCreated, onCancel }: Props) => {
         setInventory(i.data);
         if (c.data.length === 1) setCustomerId(c.data[0].id);
       })
-      .catch((e) => setError(errorMessage(e, 'Failed to load customers and stock')));
+      .catch((e) => setError(errorMessage(e, 'Failed to load customers and stock')))
+      .finally(() => setReady(true));
   }, []);
 
   const locations = useMemo(() => {
@@ -37,10 +42,7 @@ const OrderForm = ({ onCreated, onCancel }: Props) => {
     if (!locationId && locations.length === 1) setLocationId(locations[0].id);
   }, [locations, locationId]);
 
-  const stockHere = useMemo(
-    () => inventory.filter((row) => row.location.id === locationId),
-    [inventory, locationId],
-  );
+  const stockHere = useMemo(() => inventory.filter((row) => row.location.id === locationId), [inventory, locationId]);
 
   const setLine = (index: number, patch: Partial<Line>) =>
     setLines((prev) => prev.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -64,67 +66,54 @@ const OrderForm = ({ onCreated, onCancel }: Props) => {
     }
   };
 
-  const field = 'w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm';
+  if (!ready) return <LoadingState />;
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <h3 className="font-bold text-gray-900">New order</h3>
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <Select label="Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)} required>
+        <option value="">Choose...</option>
+        {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </Select>
 
-      <label className="block text-sm font-medium text-gray-700">Customer
-        <select className={field} value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
-          <option value="">Choose...</option>
-          {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+      <Select label="Load from warehouse" value={locationId} required
+        onChange={(e) => { setLocationId(e.target.value); setLines([{ product_id: '', quantity: '1' }]); }}>
+        <option value="">Choose...</option>
+        {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </Select>
 
-      <label className="block text-sm font-medium text-gray-700">Load from warehouse
-        <select className={field} value={locationId}
-          onChange={(e) => { setLocationId(e.target.value); setLines([{ product_id: '', quantity: '1' }]); }}>
-          <option value="">Choose...</option>
-          {locations.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-        </select>
-      </label>
-
-      <div className="space-y-2">
-        <p className="text-sm font-medium text-gray-700">Products</p>
+      <fieldset className="space-y-3">
+        <legend className="mb-1 text-sm font-medium text-gray-800">Products</legend>
         {lines.map((line, i) => (
-          <div key={i} className="flex gap-2">
-            <select className={field} value={line.product_id} disabled={!locationId}
-              onChange={(e) => setLine(i, { product_id: e.target.value })}>
-              <option value="">Product...</option>
-              {stockHere.map((row) => (
-                <option key={row.product.id} value={row.product.id}>
-                  {row.product.name} (available: {row.available_quantity})
-                </option>
-              ))}
-            </select>
-            <input className="w-20 rounded-md border border-gray-300 px-2 py-2 text-sm" type="number" min={1}
-              value={line.quantity} onChange={(e) => setLine(i, { quantity: e.target.value })} />
+          <div key={i} className="flex items-end gap-2">
+            <div className="flex-1">
+              <Select label={`Product ${i + 1}`} value={line.product_id} disabled={!locationId}
+                onChange={(e) => setLine(i, { product_id: e.target.value })}>
+                <option value="">{locationId ? 'Product...' : 'Choose a warehouse first'}</option>
+                {stockHere.map((row) => (
+                  <option key={row.product.id} value={row.product.id}>{row.product.name} (available: {row.available_quantity})</option>
+                ))}
+              </Select>
+            </div>
+            <div className="w-24">
+              <Input label="Qty" type="number" inputMode="numeric" min={1} value={line.quantity}
+                onChange={(e) => setLine(i, { quantity: e.target.value })} />
+            </div>
             {lines.length > 1 && (
-              <button type="button" aria-label="Remove line" onClick={() => setLines((p) => p.filter((_, x) => x !== i))}>
-                <Trash2 className="h-4 w-4 text-gray-400" />
-              </button>
+              <Button variant="ghost" aria-label={`Remove product ${i + 1}`} onClick={() => setLines((p) => p.filter((_, x) => x !== i))}>
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </Button>
             )}
           </div>
         ))}
-        <button type="button" onClick={() => setLines((p) => [...p, { product_id: '', quantity: '1' }])}
-          className="flex items-center text-sm font-medium text-blue-600">
-          <Plus className="mr-1 h-4 w-4" /> Add product
-        </button>
-      </div>
+        <Button variant="ghost" size="sm" icon={<Plus className="h-4 w-4" aria-hidden />}
+          onClick={() => setLines((p) => [...p, { product_id: '', quantity: '1' }])}>Add product</Button>
+      </fieldset>
 
-      {error && <p className="whitespace-pre-line text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="whitespace-pre-line rounded-lg bg-red-50 p-3 text-sm font-medium text-red-900">{error}</p>}
 
-      <div className="flex gap-2">
-        <button type="submit" disabled={saving}
-          className="flex-1 rounded-lg bg-blue-600 py-2.5 text-sm font-bold text-white disabled:opacity-50">
-          {saving ? 'Saving...' : 'Create order'}
-        </button>
-        {onCancel && (
-          <button type="button" onClick={onCancel} className="rounded-lg border border-gray-300 px-4 text-sm text-gray-700">
-            Cancel
-          </button>
-        )}
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+        {onCancel && <Button variant="secondary" onClick={onCancel}>Cancel</Button>}
+        <Button type="submit" loading={saving}>{saving ? 'Saving...' : 'Create order'}</Button>
       </div>
     </form>
   );
