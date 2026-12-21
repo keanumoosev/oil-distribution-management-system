@@ -1,15 +1,18 @@
-const STYLES: Record<string, string> = {
-  draft: 'bg-gray-100 text-gray-800',
-  confirmed: 'bg-amber-100 text-amber-800',
-  dispatched: 'bg-blue-100 text-blue-800',
-  delivered: 'bg-green-100 text-green-800',
-  cancelled: 'bg-red-100 text-red-800',
+import { FilePen, CheckCircle2, Truck, PackageCheck, XCircle } from 'lucide-react';
+import Badge from './Badge';
+
+// One clear colour AND icon per order status (colour is never the only signal).
+const STATUS: Record<string, { tone: 'gray' | 'amber' | 'blue' | 'green' | 'red'; label: string; icon: React.ReactNode }> = {
+  draft: { tone: 'gray', label: 'Draft', icon: <FilePen className="h-3 w-3" aria-hidden /> },
+  confirmed: { tone: 'amber', label: 'Confirmed', icon: <CheckCircle2 className="h-3 w-3" aria-hidden /> },
+  dispatched: { tone: 'blue', label: 'Dispatched', icon: <Truck className="h-3 w-3" aria-hidden /> },
+  delivered: { tone: 'green', label: 'Delivered', icon: <PackageCheck className="h-3 w-3" aria-hidden /> },
+  cancelled: { tone: 'red', label: 'Cancelled', icon: <XCircle className="h-3 w-3" aria-hidden /> },
 };
 
-const StatusBadge = ({ status }: { status: string }) => (
-  <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${STYLES[status] ?? 'bg-gray-100 text-gray-800'}`}>
-    {status}
-  </span>
-);
+const StatusBadge = ({ status }: { status: string }) => {
+  const s = STATUS[status];
+  return s ? <Badge tone={s.tone} icon={s.icon}>{s.label}</Badge> : <Badge>{status}</Badge>;
+};
 
 export default StatusBadge;
