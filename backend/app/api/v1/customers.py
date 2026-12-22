@@ -9,6 +9,7 @@ from app.models.models import Customer, CustomerCourierAssignment, Order, User, 
 from app.schemas.schemas import (
     CustomerResponse, CustomerCreate, CustomerUpdate, CourierChange, CustomerAssignmentResponse,
 )
+from app.services import audit_service
 from app.services.order_service import get_active_courier, is_staff
 
 router = APIRouter()
@@ -44,6 +45,9 @@ def create_customer(
     db.flush()
     db.add(CustomerCourierAssignment(customer_id=customer.id, courier_id=courier_id,
                                      assigned_by_id=current_user.id, note="created"))
+    audit_service.record(
+        db, current_user, "customer_created", "customer", customer.id, f"Customer created: {customer.name}",
+        {"name": customer.name, "phone": customer.phone, "address": customer.address, "courier_id": courier_id})
     db.commit()
     db.refresh(customer)
     return customer
@@ -72,8 +76,13 @@ def update_customer(
         if field in changes and changes[field] is None:
             raise HTTPException(status_code=422, detail=f"{field} cannot be empty")
     customer = _get_visible_customer(db, customer_id, current_user)
+    changed = audit_service.diff(customer, changes)
     for field, value in changes.items():
         setattr(customer, field, value)
+    if changed:
+        audit_service.record(
+            db, current_user, "customer_updated", "customer", customer.id,
+            f"Customer updated: {customer.name} ({', '.join(changed)})", changed)
     db.commit()
     db.refresh(customer)
     return customer
@@ -93,6 +102,10 @@ def delete_customer(
         raise HTTPException(status_code=409,
                             detail=f"Customer has {order_count} order(s) and cannot be deleted")
     db.query(CustomerCourierAssignment).filter_by(customer_id=customer.id).delete()
+    audit_service.record(
+        db, current_user, "customer_deleted", "customer", customer.id, f"Customer deleted: {customer.name}",
+        {"name": customer.name, "phone": customer.phone, "address": customer.address,
+         "courier_id": customer.courier_id})
     db.delete(customer)
     db.commit()
     return Response(status_code=204)
@@ -117,6 +130,10 @@ def reassign_customer(
         {"ended_at": datetime.now(timezone.utc)})
     db.add(CustomerCourierAssignment(customer_id=customer.id, courier_id=courier.id,
                                      assigned_by_id=current_user.id, note=body.note))
+    audit_service.record(
+        db, current_user, "customer_reassigned", "customer", customer.id,
+        f"Customer {customer.name} moved to courier {courier.email}",
+        {"courier_id": {"old": customer.courier_id, "new": courier.id}, "note": body.note})
     customer.courier_id = courier.id
     db.commit()
     db.refresh(customer)

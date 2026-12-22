@@ -12,6 +12,7 @@ from app.models.models import (
     StockMovement, User, UserRole, Delivery, DeliveryStatus, Customer, Location,
     OrderEvent, OrderHandover, HandoverStatus,
 )
+from app.services import audit_service
 
 # Statuses that hold a stock reservation (set on confirm, released on cancel or dispatch).
 RESERVED_STATUSES = {OrderStatus.CONFIRMED, OrderStatus.ALLOCATED}
@@ -52,6 +53,11 @@ class OrderService:
             from_status=from_status, to_status=to_status if to_status is not None else order.status,
             note=note,
         ))
+        audit_service.record(
+            db, actor, f"order_{action}", "order", order.id,
+            f"Order {order.order_number}: {action}",
+            {"from_status": from_status, "to_status": to_status if to_status is not None else order.status,
+             "note": note})
 
     @staticmethod
     def _get_order_locked(db: Session, order_id: uuid.UUID, user: User) -> Order:

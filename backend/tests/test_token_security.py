@@ -48,6 +48,8 @@ def temp_user():
     db.commit()
     db.refresh(user)
     yield user
+    from app.models.models import AuditLog
+    db.query(AuditLog).filter(AuditLog.actor_id == user.id).delete()
     db.query(User).filter(User.id == user.id).delete()
     db.commit()
     db.close()

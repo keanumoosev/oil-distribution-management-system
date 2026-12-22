@@ -2,7 +2,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.api.v1 import auth, products, locations, inventory, customers, orders, users
+from app.core.request_log import AuditRequestMiddleware
+from app.api.v1 import auth, products, locations, inventory, customers, orders, users, audit_log
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -18,6 +19,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(AuditRequestMiddleware)
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 app.include_router(products.router, prefix="/api/v1/products", tags=["Products"])
@@ -35,3 +38,4 @@ def health():
 @app.get("/")
 def root():
     return {"message": "Engine Oil Logistics API is running", "docs": "/docs"}
+app.include_router(audit_log.router, prefix="/api/v1/audit-log", tags=["Audit log"])

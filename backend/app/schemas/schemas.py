@@ -228,3 +228,26 @@ class CustomerAssignmentResponse(BaseModel):
     assigned_at: datetime
     ended_at: Optional[datetime] = None
     model_config = ConfigDict(from_attributes=True)
+
+
+# --- AUDIT LOG SCHEMAS ---
+class AuditLogResponse(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    actor_id: Optional[uuid.UUID] = None
+    actor_email: Optional[str] = None
+    action: str
+    entity_type: str
+    entity_id: Optional[str] = None
+    summary: str
+    details: Optional[dict] = None
+    method: Optional[str] = None
+    path: Optional[str] = None
+    status_code: Optional[int] = None
+    ip: Optional[str] = None
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AuditLogPage(BaseModel):
+    total: int
+    items: List[AuditLogResponse]

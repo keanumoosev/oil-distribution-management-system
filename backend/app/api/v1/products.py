@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.models.models import Product, UserRole, User
 from app.schemas.schemas import ProductResponse, ProductCreate
+from app.services import audit_service
 
 router = APIRouter()
 
@@ -45,6 +46,10 @@ def create_product(
 
     product = Product(**product_in.model_dump())
     db.add(product)
+    db.flush()
+    audit_service.record(
+        db, current_user, "product_created", "product", product.id,
+        f"Product created: {product.sku}", product_in.model_dump())
     db.commit()
     db.refresh(product)
     return product

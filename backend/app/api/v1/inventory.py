@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api import deps
 from app.models.models import Inventory, Location, Product, UserRole, User
 from app.schemas.schemas import InventoryResponse, StockAdjustmentRequest
+from app.services import audit_service
 from app.services.inventory_service import InventoryService
 
 router = APIRouter()
@@ -47,6 +48,11 @@ def adjust_stock(
         reason=f"manual_adjustment: {adj.reason}",
         current_user_id=current_user.id,
     )
+    audit_service.record(
+        db, current_user, "stock_adjusted", "inventory", inventory.id,
+        f"Stock adjusted by {adj.quantity_delta:+d}",
+        {"location_id": adj.location_id, "product_id": adj.product_id, "quantity_delta": adj.quantity_delta,
+         "reason": adj.reason, "new_physical_quantity": inventory.physical_quantity})
     db.commit()
 
     return {"message": "Stock adjusted successfully", "new_physical_quantity": inventory.physical_quantity}

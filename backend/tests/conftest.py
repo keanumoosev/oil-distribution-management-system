@@ -44,6 +44,10 @@ def make_user():
     db.rollback()
     if created:
         from sqlalchemy.exc import IntegrityError
+        from app.models.models import AuditLog
+        # Audit rows reference their actor: remove them first (and commit, so a failed user delete keeps this).
+        db.query(AuditLog).filter(AuditLog.actor_id.in_(created)).delete(synchronize_session=False)
+        db.commit()
         try:
             db.query(User).filter(User.id.in_(created)).delete(synchronize_session=False)
             db.commit()
