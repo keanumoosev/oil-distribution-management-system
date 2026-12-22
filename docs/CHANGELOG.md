@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-22 - Admin audit log
+
+### Added
+- New table `audit_log` (schema change approved; migration `d4b8f2a6c1e9`, creates only this table and its indexes; backup before it: `~/oil-backups/before_audit_log.sql`).
+- `backend/app/services/audit_service.py`: `diff()` and `record()`. `record()` only adds the row to the session, so it commits together with the change itself.
+- `backend/app/core/request_log.py`: per-request context (method, path, IP) and a middleware that stores a `request_rejected` row for every POST/PUT/PATCH/DELETE answered with status 400 or higher (except `/auth/login`). A failure while auditing never breaks the request.
+- Logged: customer create / update (old and new values) / delete / reassign, product create, stock adjust, login and failed login, and every order action (inside `OrderService._log`, next to `order_events`).
+- `GET /api/v1/audit-log` (admin only): filters `search`, `entity_type`, `action`, `date_from`, `date_to`, `skip`, `limit` (max 200); newest first; returns `{total, items}`.
+- Web: admin-only page "Audit log" (`/audit-log`) with filters, expandable old -> new details and "Load more".
+- `tests/test_audit_log.py` (7 tests); test fixtures that delete temporary users now remove their audit rows first.
+
+### Privacy
+- Passwords, tokens, request bodies and query strings are never stored. A failed login keeps only the typed e-mail.
+- Rows are kept forever; there is no delete endpoint.
+
 ## 2026-12-21 - Order details everywhere
 
 ### Added

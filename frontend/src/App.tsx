@@ -8,6 +8,7 @@ import Inventory from './pages/Inventory';
 import Orders from './pages/Orders';
 import Customers from './pages/Customers';
 import MapView from './pages/Map';
+import AuditLog from './pages/AuditLog';
 // NEW IMPORTS:
 import CourierLayout from './layouts/CourierLayout';
 import CourierApp from './pages/CourierApp';
@@ -35,6 +36,11 @@ function App() {
             <Route path="orders" element={<Orders />} />
             <Route path="customers" element={<Customers />} />
             <Route path="map" element={<MapView />} />
+          </Route>
+
+          {/* Admin only */}
+          <Route path="/audit-log" element={<ProtectedRoute allowedRoles={['admin']}><DashboardLayout /></ProtectedRoute>}>
+            <Route index element={<AuditLog />} />
           </Route>
 
           {/* Courier Mobile Route */}

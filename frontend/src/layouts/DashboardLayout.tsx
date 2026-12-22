@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, Package, ShoppingCart, Users, Map, LogOut, Menu, X, Droplets } from 'lucide-react';
+import { LayoutDashboard, Package, ShoppingCart, Users, Map, LogOut, Menu, X, Droplets, ScrollText } from 'lucide-react';
 
-const NAV = [
+type NavItem = { name: string; path: string; icon: typeof Map; end?: boolean };
+const NAV: NavItem[] = [
   { name: 'Dashboard', path: '/', icon: LayoutDashboard, end: true },
   { name: 'Inventory', path: '/inventory', icon: Package },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Customers', path: '/customers', icon: Users },
   { name: 'Map View', path: '/map', icon: Map },
 ];
+const ADMIN_NAV: NavItem[] = [{ name: 'Audit log', path: '/audit-log', icon: ScrollText }];
 
 const SidebarContent = ({ onNavigate }: { onNavigate?: () => void }) => {
   const { user, logout } = useAuth();
@@ -23,7 +25,7 @@ const SidebarContent = ({ onNavigate }: { onNavigate?: () => void }) => {
       </div>
 
       <nav aria-label="Main" className="flex-1 space-y-1 overflow-y-auto px-3 py-2">
-        {NAV.map((item) => (
+        {(user?.role === 'admin' ? [...NAV, ...ADMIN_NAV] : NAV).map((item) => (
           <NavLink key={item.name} to={item.path} end={item.end} onClick={onNavigate}
             className={({ isActive }) =>
               `flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${

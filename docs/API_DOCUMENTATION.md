@@ -110,6 +110,13 @@ Any logged-in user. Couriers: the customer becomes theirs (`courier_id` may be o
 
 ---
 
+## 7b. Audit log: `/api/v1/audit-log`
+
+### `GET /audit-log`  ✅ (admin only; others 403, no token 401)
+Query: `search` (summary, e-mail, entity id or path), `entity_type`, `action`, `date_from`, `date_to` (inclusive, `YYYY-MM-DD`), `skip` (default 0), `limit` (default 50, max 200).
+Response: `{"total": 123, "items": [...]}`, newest first. Each item: `id, created_at, actor_id, actor_email, action, entity_type, entity_id, summary, details, method, path, status_code, ip`.
+`details` for an update is `{"field": {"old": ..., "new": ...}}`. Passwords, tokens and request bodies are never stored.
+
 ## 8. Orders: `/api/v1/orders`
 
 ### Order object (`OrderResponse`)
